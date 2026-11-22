@@ -93,11 +93,15 @@ async function sendResendEmail(text: string, subject: string): Promise<void> {
 /** Free fallback when Resend is not configured (FormSubmit). */
 async function sendFormSubmitEmail(text: string, subject: string): Promise<void> {
   const to = founderEmail();
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://cavatale.com";
   const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      Origin: origin,
+      Referer: `${origin}/`,
     },
     body: JSON.stringify({
       _subject: subject,
@@ -106,11 +110,19 @@ async function sendFormSubmitEmail(text: string, subject: string): Promise<void>
       source: "Cavatale signup",
     }),
   });
+  const body = await res.text().catch(() => "");
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
     throw new Error(
-      `FormSubmit ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`
+      `FormSubmit ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`
     );
+  }
+  try {
+    const parsed = JSON.parse(body) as { success?: string | boolean };
+    if (parsed.success === "false" || parsed.success === false) {
+      throw new Error(`FormSubmit rejected: ${body.slice(0, 200)}`);
+    }
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("FormSubmit")) throw e;
   }
 }
 

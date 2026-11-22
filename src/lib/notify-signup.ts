@@ -56,15 +56,22 @@ async function sendDiscordOrSlack(
   });
 }
 
+const DEFAULT_FOUNDER_EMAIL = "brisenoamieva@gmail.com";
+
+function founderEmail(): string {
+  return process.env.FOUNDER_NOTIFY_EMAIL?.trim() || DEFAULT_FOUNDER_EMAIL;
+}
+
 async function sendResendEmail(text: string, subject: string): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const to = process.env.FOUNDER_NOTIFY_EMAIL?.trim();
-  if (!apiKey || !to) return;
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY missing");
+  }
 
   const from =
     process.env.RESEND_FROM_EMAIL?.trim() || "Cavatale <onboarding@resend.dev>";
 
-  await fetch("https://api.resend.com/emails", {
+  const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -72,16 +79,45 @@ async function sendResendEmail(text: string, subject: string): Promise<void> {
     },
     body: JSON.stringify({
       from,
-      to: [to],
+      to: [founderEmail()],
       subject,
       text,
     }),
   });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Resend ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`);
+  }
+}
+
+/** Free fallback when Resend is not configured (FormSubmit). */
+async function sendFormSubmitEmail(text: string, subject: string): Promise<void> {
+  const to = founderEmail();
+  const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      _subject: subject,
+      _template: "box",
+      message: text,
+      source: "Cavatale signup",
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(
+      `FormSubmit ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`
+    );
+  }
 }
 
 /**
  * Notify the founder that someone created an account.
- * Configure SIGNUP_WEBHOOK_URL (Discord/Slack) and/or RESEND_API_KEY + FOUNDER_NOTIFY_EMAIL.
+ * Prefer RESEND_API_KEY; otherwise FormSubmit → FOUNDER_NOTIFY_EMAIL / default Gmail.
+ * Optional SIGNUP_WEBHOOK_URL (Discord/Slack).
  */
 export async function notifyNewSignup(
   payload: SignupNotifyPayload
@@ -94,31 +130,26 @@ export async function notifyNewSignup(
   }
 
   const webhook = process.env.SIGNUP_WEBHOOK_URL?.trim();
-  const canEmail = Boolean(
-    process.env.RESEND_API_KEY?.trim() &&
-      process.env.FOUNDER_NOTIFY_EMAIL?.trim()
-  );
-
-  if (!webhook && !canEmail) {
-    console.warn(
-      "[notify-signup] No SIGNUP_WEBHOOK_URL or RESEND_API_KEY+FOUNDER_NOTIFY_EMAIL configured."
-    );
-    return { sent: false, reason: "not configured" };
-  }
-
+  const canResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const subject = `Nueva cuenta Cavatale · ${email}`;
   const text = formatMessage({ ...payload, email });
   const jobs: Promise<unknown>[] = [];
 
   if (webhook) {
     jobs.push(sendDiscordOrSlack(webhook, text));
   }
-  if (canEmail) {
-    jobs.push(
-      sendResendEmail(text, `Nueva cuenta Cavatale · ${email}`)
-    );
+  if (canResend) {
+    jobs.push(sendResendEmail(text, subject));
+  } else {
+    jobs.push(sendFormSubmitEmail(text, subject));
   }
 
   const results = await Promise.allSettled(jobs);
+  for (const r of results) {
+    if (r.status === "rejected") {
+      console.warn("[notify-signup] channel failed", r.reason);
+    }
+  }
   const ok = results.some((r) => r.status === "fulfilled");
   return ok ? { sent: true } : { sent: false, reason: "all channels failed" };
 }

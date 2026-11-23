@@ -120,6 +120,9 @@ export default function CavaPage() {
   );
   const [formPrefill, setFormPrefill] = useState<WineDraft | null>(null);
   const [encuentroOpen, setEncuentroOpen] = useState(false);
+  const [encuentroPrefill, setEncuentroPrefill] = useState<WineDraft | null>(
+    null
+  );
   const [foodPairOpen, setFoodPairOpen] = useState(false);
   const [importCsvOpen, setImportCsvOpen] = useState(false);
   const [editing, setEditing] = useState<Wine | null>(null);
@@ -411,7 +414,8 @@ export default function CavaPage() {
     });
   }
 
-  function openEncuentro() {
+  function openEncuentro(prefill: WineDraft | null = null) {
+    setEncuentroPrefill(prefill);
     setEncuentroOpen(true);
   }
 
@@ -844,7 +848,7 @@ export default function CavaPage() {
             <FirstRunGuide
               onScan={() => {
                 setShowHowTo(false);
-                openAdd();
+                openEncuentro();
               }}
               onManual={() => {
                 setShowHowTo(false);
@@ -970,7 +974,7 @@ export default function CavaPage() {
                     className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
-                      openAdd();
+                      openEncuentro();
                     }}
                   >
                     {t("cava.scanBottle")}
@@ -984,16 +988,6 @@ export default function CavaPage() {
                     }}
                   >
                     + {t("cava.add")}
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
-                    onClick={() => {
-                      closeMoreMenu();
-                      openEncuentro();
-                    }}
-                  >
-                    {t("cava.scanForBitacora")}
                   </button>
                   <button
                     type="button"
@@ -1148,7 +1142,7 @@ export default function CavaPage() {
         {ready && wines.length > 0 ? (
           <>
             <CellarQuickActions
-              onScan={() => openAdd()}
+              onScan={() => openEncuentro()}
               onPairMeal={() => setFoodPairOpen(true)}
             />
           </>
@@ -1245,7 +1239,7 @@ export default function CavaPage() {
         ) : wines.length === 0 ? (
           <div className="space-y-6">
             <FirstRunGuide
-              onScan={() => openAdd()}
+              onScan={() => openEncuentro()}
               onManual={() => openAdd("", { step: "form" })}
               onImport={() => setImportCsvOpen(true)}
             />
@@ -1296,7 +1290,7 @@ export default function CavaPage() {
           <div className="shrink-0">
             <FirstRunGuide
               variant="story-next"
-              onScan={() => openAdd()}
+              onScan={() => openEncuentro()}
               onTellStory={() => {
                 if (selected) {
                   selectWine(
@@ -1616,6 +1610,14 @@ export default function CavaPage() {
           setFormInitialStep("pick");
           setFormPrefill(null);
         }}
+        onRequestStory={(draft) => {
+          setFormOpen(false);
+          setEditing(null);
+          setFormSlot("");
+          setFormInitialStep("pick");
+          setFormPrefill(null);
+          openEncuentro(draft);
+        }}
         onSubmit={(draft, extras) => {
           void (async () => {
             let wineId: string;
@@ -1664,12 +1666,17 @@ export default function CavaPage() {
 
       <EncuentroModal
         open={encuentroOpen}
-        onClose={() => setEncuentroOpen(false)}
+        prefill={encuentroPrefill}
+        onClose={() => {
+          setEncuentroOpen(false);
+          setEncuentroPrefill(null);
+        }}
         onSave={(entry) => {
           saveEncounter(entry);
         }}
         onAlsoAddToCava={(draft) => {
           setEncuentroOpen(false);
+          setEncuentroPrefill(null);
           openAdd("", { step: "form", prefill: draft });
         }}
       />

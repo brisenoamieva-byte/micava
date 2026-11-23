@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://cavatale.com"),
   title: "Cavatale — Tu cava, con historias",
   description:
-    "Tu cava de vinos en la nube: inventario, mapa e historias que abren conversación al descorchar.",
+    "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. App web (PWA), gratis en beta.",
   applicationName: "Cavatale",
   openGraph: {
     type: "website",
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     siteName: "Cavatale",
     title: "Cavatale — Tu cava, con historias",
     description:
-      "Tu cava de vinos en la nube: inventario, mapa e historias que abren conversación al descorchar.",
+      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. App web (PWA), gratis en beta.",
     url: "https://cavatale.com",
   },
   twitter: {
     card: "summary_large_image",
     title: "Cavatale — Tu cava, con historias",
     description:
-      "Tu cava de vinos en la nube: inventario, mapa e historias que abren conversación al descorchar.",
+      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. App web (PWA), gratis en beta.",
   },
   appleWebApp: {
     capable: true,

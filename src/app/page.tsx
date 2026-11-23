@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
+import { LandingProductPreview } from "@/components/LandingProductPreview";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuth } from "@/lib/auth-store";
 import { useCellar } from "@/lib/cellar-store";
 import { useT } from "@/lib/i18n";
 import { cellarStats, formatPrice } from "@/lib/wines";
+
+const CONTACT_EMAIL = "brisenoamieva@gmail.com";
 
 export default function HomePage() {
   const t = useT();
@@ -17,9 +20,24 @@ export default function HomePage() {
   const loggedIn = Boolean(user);
 
   const steps = [
-    { n: "01", title: t("landing.step1Title"), body: t("landing.step1Body") },
-    { n: "02", title: t("landing.step2Title"), body: t("landing.step2Body") },
-    { n: "03", title: t("landing.step3Title"), body: t("landing.step3Body") },
+    {
+      n: "01",
+      title: t("landing.step1Title"),
+      body: t("landing.step1Body"),
+      scene: "scan" as const,
+    },
+    {
+      n: "02",
+      title: t("landing.step2Title"),
+      body: t("landing.step2Body"),
+      scene: "story" as const,
+    },
+    {
+      n: "03",
+      title: t("landing.step3Title"),
+      body: t("landing.step3Body"),
+      scene: "map" as const,
+    },
   ];
 
   return (
@@ -49,41 +67,56 @@ export default function HomePage() {
           </div>
         </header>
 
-        <section className="relative flex flex-1 flex-col justify-center py-12 sm:py-16 md:py-20">
-          <div className="pointer-events-none absolute inset-y-0 right-[-10%] hidden w-[58%] md:block">
-            <div className="hero-silhouette h-full w-full" />
-          </div>
+        <section className="relative flex flex-1 flex-col justify-center py-10 sm:py-14 md:py-16">
+          <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-8 lg:gap-12">
+            <div className="relative max-w-xl">
+              <h1 className="fade-up leading-none text-ink">
+                <BrandWordmark size="hero" />
+              </h1>
+              <p className="fade-up-delay mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:mt-6 sm:text-lg md:text-[1.25rem] md:leading-snug">
+                {t("landing.hero")}
+              </p>
 
-          <div className="relative max-w-xl">
-            <h1 className="fade-up leading-none text-ink">
-              <BrandWordmark size="hero" />
-            </h1>
-            <p className="fade-up-delay mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:mt-6 sm:text-lg md:text-[1.25rem] md:leading-snug">
-              {t("landing.hero")}
-            </p>
-
-            <div className="fade-up-delay-2 mt-8 flex flex-col items-start gap-3 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-              <Link
-                href={loggedIn ? "/cava" : "/registro"}
-                className="btn btn-primary min-h-[48px] w-full text-base sm:w-auto"
-              >
-                {loggedIn ? t("landing.openMyCellar") : t("landing.createMyCellar")}
-              </Link>
-              {!loggedIn ? (
+              <div className="fade-up-delay-2 mt-8 flex flex-col items-start gap-3 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                 <Link
-                  href="/login"
-                  className="text-sm text-[#4f4a43] underline-offset-2 hover:underline"
+                  href={loggedIn ? "/cava" : "/registro"}
+                  className="btn btn-primary min-h-[48px] w-full text-base sm:w-auto"
                 >
-                  {t("landing.haveAccount")}
+                  {loggedIn ? t("landing.openMyCellar") : t("landing.createMyCellar")}
                 </Link>
-              ) : (
-                <p className="text-sm text-[#4f4a43]">
-                  {t("landing.bottlesValue", {
-                    bottles: stats.bottles,
-                    value: formatPrice(stats.value),
-                  })}
-                </p>
-              )}
+                {!loggedIn ? (
+                  <Link
+                    href="/login"
+                    className="text-sm text-[#4f4a43] underline-offset-2 hover:underline"
+                  >
+                    {t("landing.haveAccount")}
+                  </Link>
+                ) : (
+                  <p className="text-sm text-[#4f4a43]">
+                    {t("landing.bottlesValue", {
+                      bottles: stats.bottles,
+                      value: formatPrice(stats.value),
+                    })}
+                  </p>
+                )}
+              </div>
+              <p className="fade-up-delay-2 mt-4 max-w-md text-xs leading-relaxed text-ink-soft sm:text-[13px]">
+                {t("landing.clarityNote")}
+              </p>
+            </div>
+
+            <div className="fade-up-delay landing-hero-stage relative flex justify-center md:justify-end">
+              <div
+                className="pointer-events-none absolute inset-y-[-8%] right-[-6%] hidden w-[70%] md:block"
+                aria-hidden
+              >
+                <div className="hero-silhouette h-full w-full opacity-70" />
+              </div>
+              <LandingProductPreview
+                scene="story"
+                size="hero"
+                className="landing-phone-float relative z-10"
+              />
             </div>
           </div>
         </section>
@@ -104,7 +137,7 @@ export default function HomePage() {
             {t("landing.howLead")}
           </p>
 
-          <ol className="mt-12 grid gap-10 sm:mt-14 sm:grid-cols-3 sm:gap-8">
+          <ol className="mt-12 grid gap-12 sm:mt-14 sm:grid-cols-3 sm:gap-8">
             {steps.map((step) => (
               <li key={step.n} className="min-w-0">
                 <p className="display text-4xl leading-none text-[var(--wine)] sm:text-5xl">
@@ -114,6 +147,9 @@ export default function HomePage() {
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">
                   {step.body}
                 </p>
+                <div className="mt-5 flex justify-start">
+                  <LandingProductPreview scene={step.scene} size="step" />
+                </div>
               </li>
             ))}
           </ol>
@@ -125,7 +161,9 @@ export default function HomePage() {
             >
               {loggedIn ? t("landing.openMyCellar") : t("landing.startFree")}
             </Link>
-            <p className="text-sm text-ink-soft">{t("landing.betaNote")}</p>
+            <p className="max-w-md text-sm leading-relaxed text-ink-soft">
+              {t("landing.clarityNote")}
+            </p>
           </div>
         </div>
       </section>
@@ -135,6 +173,12 @@ export default function HomePage() {
           <BrandWordmark size="sm" />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <LanguageSwitcher compact className="sm:hidden" />
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="underline-offset-2 hover:text-ink hover:underline"
+            >
+              {t("landing.footerContact")}
+            </a>
             <Link
               href="/privacidad"
               className="underline-offset-2 hover:text-ink hover:underline"

@@ -522,6 +522,30 @@ select {
   position: relative;
 }
 
+@keyframes landingPhoneFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.landing-phone-float {
+  animation: landingPhoneFloat 5.5s var(--ease) infinite;
+}
+
+.landing-phone {
+  transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-phone-float {
+    animation: none;
+  }
+}
+
 .hero-silhouette::before,
 .hero-silhouette::after {
   content: "";

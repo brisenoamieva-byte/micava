@@ -29,6 +29,8 @@ type Props = {
   onSave: (entry: Omit<Encounter, "id" | "at">) => void;
   /** After bitácora save, optionally open Agregar with this identity. */
   onAlsoAddToCava?: (draft: WineDraft) => void;
+  /** Prefill from another flow (e.g. Agregar → Contar historia sin guardar). */
+  prefill?: EncounterDraft | WineDraft | null;
 };
 
 const fieldClass =
@@ -70,11 +72,28 @@ function toWineDraft(identity: EncounterDraft): WineDraft {
   };
 }
 
+function draftToIdentity(
+  draft: EncounterDraft | WineDraft | null | undefined
+): EncounterDraft {
+  if (!draft) return emptyIdentity();
+  return {
+    name: draft.name ?? "",
+    winery: draft.winery ?? "",
+    country: draft.country || "México",
+    region: draft.region ?? "",
+    type: draft.type || "Tinto",
+    grape: draft.grape ?? "",
+    aging: draft.aging ?? "",
+    vintage: draft.vintage ?? null,
+  };
+}
+
 export function EncuentroModal({
   open,
   onClose,
   onSave,
   onAlsoAddToCava,
+  prefill = null,
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
@@ -92,11 +111,19 @@ export function EncuentroModal({
   const scanAbortRef = useRef<AbortController | null>(null);
   const enrichAbortRef = useRef<AbortController | null>(null);
   const researchAbortRef = useRef<AbortController | null>(null);
+  /** True only when opened with a named prefill — starts research once. */
+  const pendingPrefillStory = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    setStep("identify");
-    setIdentity(emptyIdentity());
+    if (!open) {
+      pendingPrefillStory.current = false;
+      return;
+    }
+    const seeded = draftToIdentity(prefill);
+    const hasPrefill = Boolean(seeded.name.trim());
+    pendingPrefillStory.current = hasPrefill;
+    setStep(hasPrefill ? "story" : "identify");
+    setIdentity(seeded);
     setResearch(emptyKimiResearch);
     setScanning(false);
     setEnriching(false);
@@ -109,7 +136,16 @@ export function EncuentroModal({
     scanAbortRef.current?.abort();
     enrichAbortRef.current?.abort();
     researchAbortRef.current?.abort();
-  }, [open]);
+  }, [open, prefill]);
+
+  useEffect(() => {
+    if (!open || !pendingPrefillStory.current) return;
+    if (step !== "story" || !identity.name.trim()) return;
+    pendingPrefillStory.current = false;
+    void handleResearch(identity);
+    // Prefill-only auto-start; scan path calls beginStory itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, step, identity.name]);
 
   useEffect(() => {
     return () => {
@@ -139,7 +175,7 @@ export function EncuentroModal({
       if ((status === 200 || status === 422) && payload.fields) {
         const patch = scanFieldsToDraftPatch(payload.fields);
         const merged = mergeScanPatchIntoDraft(toWineDraft(identity), patch);
-        setIdentity({
+        const nextIdentity: EncounterDraft = {
           name: merged.name,
           winery: merged.winery,
           country: merged.country,
@@ -148,14 +184,15 @@ export function EncuentroModal({
           grape: merged.grape,
           aging: merged.aging,
           vintage: merged.vintage,
-        });
+        };
+        setIdentity(nextIdentity);
         setScanHint(
           status === 422
             ? t("scan.lowConfidenceReview")
             : payload.fields.confidence === "high"
               ? payload.needsEnrich
                 ? t("scan.highConfidenceEnrich")
-                : t("scan.highConfidenceContinue")
+                : t("scan.storyReadyAfterScan")
               : t("scan.reviewBeforeStory")
         );
         if (status === 422) {
@@ -174,6 +211,7 @@ export function EncuentroModal({
           );
           const baseFields = payload.fields;
           void (async () => {
+            let ready = nextIdentity;
             try {
               const enriched = await fetchEnrichLabel(
                 baseFields,
@@ -183,37 +221,37 @@ export function EncuentroModal({
               );
               if (!enriched || enrichAbort.signal.aborted) return;
               const enrichPatch = scanFieldsToDraftPatch(enriched);
-              setIdentity((prev) => {
-                const next = mergeScanPatchIntoDraft(
-                  toWineDraft(prev),
-                  enrichPatch
-                );
-                return {
-                  name: next.name,
-                  winery: next.winery,
-                  country: next.country,
-                  region: next.region,
-                  type: next.type,
-                  grape: next.grape,
-                  aging: next.aging,
-                  vintage: next.vintage,
-                };
-              });
-              setScanHint(
-                enriched.confidence === "high"
-                  ? t("scan.highConfidenceContinue")
-                  : t("scan.reviewBeforeStory")
+              const next = mergeScanPatchIntoDraft(
+                toWineDraft(nextIdentity),
+                enrichPatch
               );
+              ready = {
+                name: next.name,
+                winery: next.winery,
+                country: next.country,
+                region: next.region,
+                type: next.type,
+                grape: next.grape,
+                aging: next.aging,
+                vintage: next.vintage,
+              };
+              setIdentity(ready);
+              setScanHint(t("scan.storyReadyAfterScan"));
             } catch {
-              /* keep vision identity */
+              /* keep vision identity; still offer story */
             } finally {
               window.clearTimeout(enrichTimeout);
               if (enrichAbortRef.current === enrichAbort) {
                 enrichAbortRef.current = null;
               }
               setEnriching(false);
+              if (!enrichAbort.signal.aborted && ready.name.trim()) {
+                beginStory(ready);
+              }
             }
           })();
+        } else if (status === 200 && nextIdentity.name.trim()) {
+          beginStory(nextIdentity);
         }
         return;
       }
@@ -236,22 +274,29 @@ export function EncuentroModal({
     }
   }
 
-  function goToStory(e?: FormEvent) {
-    e?.preventDefault();
-    if (!identity.name.trim()) {
+  function beginStory(from?: EncounterDraft) {
+    const id = from ?? identity;
+    if (!id.name.trim()) {
       setError(t("wine.nameRequired"));
       return;
     }
+    if (from) setIdentity(from);
     setError("");
     setThinHint(false);
     setResearch(emptyKimiResearch);
     setStep("story");
     // Start research immediately — no second "Contar historia" click.
-    void handleResearch();
+    void handleResearch(id);
   }
 
-  async function handleResearch() {
-    if (kimiLoading || !identity.name.trim()) return;
+  function goToStory(e?: FormEvent) {
+    e?.preventDefault();
+    beginStory();
+  }
+
+  async function handleResearch(from?: EncounterDraft) {
+    const id = from ?? identity;
+    if (kimiLoading || !id.name.trim()) return;
     researchAbortRef.current?.abort();
     const abort = new AbortController();
     researchAbortRef.current = abort;
@@ -267,14 +312,14 @@ export function EncuentroModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "encounter",
-          name: identity.name.trim(),
-          winery: identity.winery.trim(),
-          country: identity.country.trim(),
-          region: identity.region.trim(),
-          type: identity.type.trim(),
-          grape: identity.grape.trim(),
-          aging: identity.aging.trim(),
-          vintage: identity.vintage,
+          name: id.name.trim(),
+          winery: id.winery.trim(),
+          country: id.country.trim(),
+          region: id.region.trim(),
+          type: id.type.trim(),
+          grape: id.grape.trim(),
+          aging: id.aging.trim(),
+          vintage: id.vintage,
           vivino: research.kimiVivino,
           kimiVivino: research.kimiVivino,
           cavataleRating: research.cavataleRating,
@@ -379,7 +424,7 @@ export function EncuentroModal({
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--wine)]">
-              {t("cava.scanForBitacora")}
+              {t("cava.scanBottle")}
             </p>
             <h2 id="encuentro-title" className="display mt-1 text-2xl text-ink">
               {step === "identify"

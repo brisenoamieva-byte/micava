@@ -46,6 +46,8 @@ type Props = {
     draft: WineDraft,
     extras?: { labelImageDataUrl?: string }
   ) => void;
+  /** Ask for the story without saving the bottle to a map slot. */
+  onRequestStory?: (draft: WineDraft) => void;
 };
 
 const fieldClass =
@@ -115,6 +117,7 @@ export function WineFormModal({
   editing = null,
   onClose,
   onSubmit,
+  onRequestStory,
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
@@ -732,6 +735,16 @@ export function WineFormModal({
                 </p>
               ) : enriching ? (
                 <p className="text-xs text-ink-soft">{t("scan.enriching")}</p>
+              ) : null}
+              {!editing && onRequestStory && draft.name.trim() ? (
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-[44px] w-full text-sm disabled:opacity-60"
+                  disabled={scanning || enriching}
+                  onClick={() => onRequestStory(draft)}
+                >
+                  {t("scan.tellStoryNow")}
+                </button>
               ) : null}
               {error && lastScanImages.length > 0 ? (
                 <button

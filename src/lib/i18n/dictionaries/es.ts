@@ -85,6 +85,8 @@ export const es = {
     newPasswordTitle: "Nueva contraseña",
     email: "Email",
     password: "Contraseña",
+    showPassword: "Ver",
+    hidePassword: "Ocultar",
     forgot: "¿Olvidaste?",
     enter: "Entrar",
     entering: "Entrando…",

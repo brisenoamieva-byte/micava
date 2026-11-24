@@ -7,7 +7,10 @@ import {
   type MyInviteCode,
 } from "@/lib/invite";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { buildInviteFriendText, shareOrCopyText } from "@/lib/share-wine";
+import {
+  buildInviteFriendText,
+  openWhatsAppWithText,
+} from "@/lib/share-wine";
 
 type Props = {
   open: boolean;
@@ -26,6 +29,7 @@ export function InviteClubCard({ open, onClose }: Props) {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setHint(null);
     void (async () => {
       try {
         const supabase = createClient();
@@ -63,27 +67,24 @@ export function InviteClubCard({ open, onClose }: Props) {
 
   if (!open) return null;
 
-  async function share() {
-    if (!invite?.code) return;
-    const result = await shareOrCopyText(
-      buildInviteFriendText(invite.code),
-      t("cava.inviteShareTitle")
-    );
-    if (result === "copied") {
-      setHint(t("common.copied"));
-      window.setTimeout(() => setHint(null), 2000);
-    }
-  }
-
   async function copyCode() {
     if (!invite?.code) return;
     try {
       await navigator.clipboard.writeText(invite.code);
       setHint(t("invite.codeCopied"));
-      window.setTimeout(() => setHint(null), 2000);
+      window.setTimeout(() => setHint(null), 2500);
     } catch {
       setHint(null);
     }
+  }
+
+  function shareWhatsApp() {
+    if (!invite?.code) return;
+    // Copy code first so it's ready if they need it elsewhere.
+    void navigator.clipboard.writeText(invite.code).catch(() => {});
+    openWhatsAppWithText(buildInviteFriendText(invite.code));
+    setHint(t("invite.whatsappOpened"));
+    window.setTimeout(() => setHint(null), 3000);
   }
 
   return (
@@ -128,29 +129,43 @@ export function InviteClubCard({ open, onClose }: Props) {
 
         {invite ? (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[rgba(110,31,44,0.22)] bg-[rgba(110,31,44,0.06)] px-4 py-4 text-center">
+            <button
+              type="button"
+              onClick={() => void copyCode()}
+              className="w-full rounded-[12px] border border-[rgba(110,31,44,0.22)] bg-[rgba(110,31,44,0.06)] px-4 py-5 text-center transition hover:bg-[rgba(110,31,44,0.1)] active:scale-[0.99]"
+              aria-label={t("invite.tapToCopy")}
+            >
               <p className="micro-label text-ink-soft">{t("invite.yourCode")}</p>
-              <p className="display mt-2 text-4xl tracking-[0.12em] text-ink">
+              <p className="display mt-2 text-4xl tracking-[0.14em] text-ink">
                 {invite.code}
+              </p>
+              <p className="mt-3 text-base font-medium text-[var(--wine)]">
+                {hint === t("invite.codeCopied")
+                  ? t("invite.codeCopied")
+                  : t("invite.tapToCopy")}
               </p>
               <p className="mt-2 text-sm text-ink-soft">
                 {t("invite.remaining", { count: invite.remaining })}
               </p>
-            </div>
+            </button>
+
             <button
               type="button"
-              className="btn btn-primary min-h-[52px] w-full text-base"
-              onClick={() => void share()}
+              className="btn btn-primary min-h-[56px] w-full text-base"
+              onClick={shareWhatsApp}
             >
-              {hint ?? t("invite.shareWhatsapp")}
+              {t("invite.shareWhatsapp")}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost min-h-[48px] w-full text-base"
-              onClick={() => void copyCode()}
-            >
-              {t("invite.copyCode")}
-            </button>
+
+            {hint && hint !== t("invite.codeCopied") ? (
+              <p className="text-center text-sm text-ink-soft" role="status">
+                {hint}
+              </p>
+            ) : null}
+
+            <p className="text-center text-sm leading-relaxed text-ink-soft">
+              {t("invite.whatsappHint")}
+            </p>
           </div>
         ) : null}
       </div>

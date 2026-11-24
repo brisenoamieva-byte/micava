@@ -4,25 +4,38 @@ import { formatPrice, formatCavataleRating } from "@/lib/wines";
 export const CAVATALE_URL = "https://cavatale.com";
 export const CAVATALE_REGISTRO_URL = `${CAVATALE_URL}/registro`;
 
-/** Invite a relative/friend — include personal club code when available. */
+/** Registro link that pre-fills the invite code field. */
+export function buildRegistroInviteUrl(inviteCode?: string | null): string {
+  const code = inviteCode?.trim().toUpperCase();
+  if (!code) return CAVATALE_REGISTRO_URL;
+  return `${CAVATALE_REGISTRO_URL}?codigo=${encodeURIComponent(code)}`;
+}
+
+/** Short WhatsApp invite — code first, then one tap link (pre-filled). */
 export function buildInviteFriendText(inviteCode?: string | null): string {
   const code = inviteCode?.trim().toUpperCase();
-  const lines = [
-    "Te invito a Cavatale — es gratis, solo por invitación.",
-    "",
-    "Es muy fácil:",
-    "1) Sacas foto a la etiqueta.",
-    "2) Te cuenta la historia del vino para la mesa.",
-    "3) Si quieres, la acomodas en el mapa de tu cava.",
-    "",
-  ];
   if (code) {
-    lines.push(`Tu código de invitación: ${code}`);
-    lines.push(`Entra aquí y pégalo al crear tu cava: ${CAVATALE_REGISTRO_URL}`);
-  } else {
-    lines.push(`Crea tu cava aquí: ${CAVATALE_REGISTRO_URL}`);
+    return [
+      `Te invito a Cavatale.`,
+      "",
+      `Tu código: ${code}`,
+      "",
+      `Entra aquí (ya va con tu código):`,
+      buildRegistroInviteUrl(code),
+    ].join("\n");
   }
-  return lines.join("\n");
+  return [
+    `Te invito a Cavatale — es gratis.`,
+    "",
+    `Crea tu cava aquí:`,
+    CAVATALE_REGISTRO_URL,
+  ].join("\n");
+}
+
+/** Open WhatsApp with a ready-to-send message (mobile + desktop web). */
+export function openWhatsAppWithText(text: string): void {
+  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 export type ShareDiscovery = {

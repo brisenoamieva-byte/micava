@@ -163,8 +163,14 @@ export const en = {
     shareWhatsapp: "Send on WhatsApp",
     copyCode: "Copy code",
     codeCopied: "Code copied",
+    tapToCopy: "Tap to copy",
+    whatsappOpened: "WhatsApp opened · the code is already in the message",
+    whatsappHint:
+      "The message includes the code and a link that fills it in. The other person doesn’t need to copy anything.",
     registerHint:
       "Cavatale is invite-only. Paste the code a friend (or the founder) gave you.",
+    registerHintPrefill:
+      "Code ready from your invite link. Just finish creating your account.",
     codeLabel: "Invite code",
     codePlaceholder: "ABCDEF",
     gateTitle: "A code to get in",

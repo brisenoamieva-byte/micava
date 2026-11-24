@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -19,17 +19,41 @@ function storePendingInvite(code: string) {
   document.cookie = `${PENDING_INVITE_COOKIE}=${encodeURIComponent(code)}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
+function inviteFromUrl(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw =
+      params.get("codigo") ||
+      params.get("code") ||
+      params.get("invite") ||
+      "";
+    return normalizeInviteCode(raw);
+  } catch {
+    return "";
+  }
+}
+
 export function RegisterForm() {
   const t = useT();
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [codeFromLink, setCodeFromLink] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [bottlePledge, setBottlePledge] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const fromUrl = inviteFromUrl();
+    if (!fromUrl) return;
+    setInviteCode(fromUrl);
+    setCodeFromLink(true);
+    storePendingInvite(fromUrl);
+  }, []);
 
   if (!isSupabaseConfigured()) {
     return (
@@ -124,7 +148,7 @@ export function RegisterForm() {
         <LanguageSwitcher compact />
       </div>
       <p className="rounded-[10px] border border-[rgba(110,31,44,0.18)] bg-[rgba(110,31,44,0.05)] px-3 py-2.5 text-sm leading-relaxed text-ink-soft">
-        {t("invite.registerHint")}
+        {codeFromLink ? t("invite.registerHintPrefill") : t("invite.registerHint")}
       </p>
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block">
@@ -139,7 +163,10 @@ export function RegisterForm() {
             spellCheck={false}
             required
             value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setCodeFromLink(false);
+              setInviteCode(e.target.value.toUpperCase());
+            }}
             placeholder={t("invite.codePlaceholder")}
             className="w-full min-h-[52px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 text-center text-xl tracking-[0.18em] outline-none focus:border-[rgba(122,36,48,0.45)]"
           />

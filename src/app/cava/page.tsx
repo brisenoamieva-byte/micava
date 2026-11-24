@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { BitacoraPanel } from "@/components/BitacoraPanel";
 import { CellarMap } from "@/components/CellarMap";
 import { CellarQuickActions } from "@/components/CellarQuickActions";
 import { CellarUnitsBar } from "@/components/CellarUnitsBar";
@@ -15,10 +14,8 @@ import { FiltersBar } from "@/components/FiltersBar";
 import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { InstallAppHint } from "@/components/InstallAppHint";
-import { KimiUsageHint } from "@/components/KimiUsageHint";
 import { MoveWineSheet } from "@/components/MoveWineSheet";
 import { OpenTonightStrip } from "@/components/OpenTonightStrip";
-import { RecentHistory } from "@/components/RecentHistory";
 import { ResizableDesktopPanels } from "@/components/ResizableDesktopPanels";
 import { ShareCavaModal } from "@/components/ShareCavaModal";
 import { StatsDashboard } from "@/components/StatsDashboard";
@@ -71,7 +68,6 @@ export default function CavaPage() {
   const {
     wines,
     history,
-    encounters,
     ready,
     canImportLocal,
     cellars,
@@ -94,7 +90,6 @@ export default function CavaPage() {
     placeWinesBatch,
     departWine,
     saveEncounter,
-    removeEncounter,
     resetCellar,
     importLocalCellar,
     dismissImportOffer,
@@ -1002,21 +997,6 @@ export default function CavaPage() {
                   >
                     {t("cava.pulse")}
                   </button>
-                  <button
-                    type="button"
-                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
-                    onClick={() => {
-                      closeMoreMenu();
-                      setMode("stats");
-                      window.requestAnimationFrame(() => {
-                        document
-                          .getElementById("bitacora")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      });
-                    }}
-                  >
-                    {t("cava.bitacora")}
-                  </button>
                   {user ? (
                     <button
                       type="button"
@@ -1216,13 +1196,6 @@ export default function CavaPage() {
 
         {mode === "stats" ? (
           <div className="mt-6 space-y-5">
-            <div id="bitacora">
-              <RecentHistory entries={history} />
-            </div>
-            <BitacoraPanel
-              entries={encounters}
-              onRemove={removeEncounter}
-            />
             <StatsDashboard
               wines={wines}
               cellars={cellars}
@@ -1556,12 +1529,11 @@ export default function CavaPage() {
               {clearing ? t("cava.clearing") : t("cava.clearCellar")}
             </button>
           ) : null}
-          <span>
+          <span className="text-sm text-ink-soft">
             {user?.email
               ? t("cava.savedCloudEmail", { email: user.email })
               : t("cava.savedCloud")}
           </span>
-          {user ? <KimiUsageHint /> : null}
         </div>
           </>
         )}

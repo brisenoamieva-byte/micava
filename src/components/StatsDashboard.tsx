@@ -5,7 +5,7 @@ import type { CellarLogEntry, CellarUnit, Wine } from "@/lib/types";
 import { CountryFlag } from "@/components/CountryFlag";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
 import { DrinkWindowNotifyOptIn } from "@/components/DrinkWindowNotifyOptIn";
-import { buildInsights, qualityScore, uniqueWinesByIdentity, type ReplenishItem } from "@/lib/analytics";
+import { buildInsights, qualityScore, uniqueWinesByIdentity } from "@/lib/analytics";
 import {
   computeDrinkWindow,
   groupWinesByDrinkStatus,
@@ -15,10 +15,8 @@ import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
 import {
   cellarValueSnapshot,
   formatOpenTonightWhy,
-  OPEN_OCCASIONS,
   rankOpenTonight,
   winesNeedingPriceRefresh,
-  type OpenOccasion,
 } from "@/lib/open-tonight";
 import {
   countryDisplayName,
@@ -79,10 +77,9 @@ export function StatsDashboard({
     () => buildInsights(wines, cellars, history),
     [wines, cellars, history]
   );
-  const [occasion, setOccasion] = useState<OpenOccasion>("week");
   const openTonight = useMemo(
-    () => rankOpenTonight(wines, 5, occasion),
-    [wines, occasion]
+    () => rankOpenTonight(wines, 1, "week"),
+    [wines]
   );
   const missingVintage = useMemo(() => {
     return uniqueWinesByIdentity(wines).filter((w) => w.vintage == null);
@@ -285,229 +282,99 @@ export function StatsDashboard({
       </div>
 
       <section id="open-tonight" className="space-y-3">
-        <div className="px-0.5">
-          <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-            {t("stats.openOccasionLabel")}
-          </p>
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label={t("stats.openOccasionLabel")}
-          >
-            {OPEN_OCCASIONS.map((key) => {
-              const active = occasion === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={active}
-                  className={[
-                    "inline-flex min-h-[36px] items-center rounded-[8px] border px-2.5 text-[11px] font-medium uppercase tracking-[0.06em] transition",
-                    active
-                      ? "border-[rgba(110,31,44,0.45)] bg-[rgba(110,31,44,0.12)] text-[var(--wine-deep)]"
-                      : "border-[var(--line)] bg-[rgba(255,252,247,0.55)] text-ink-soft hover:border-[rgba(110,31,44,0.28)] hover:text-ink",
-                  ].join(" ")}
-                  onClick={() => setOccasion(key)}
-                >
-                  {t(`stats.openOccasion.${key}`)}
-                </button>
-              );
-            })}
-          </div>
-          {t(`stats.openOccasionLead.${occasion}`) ? (
-            <p className="mt-1.5 text-xs text-ink-soft">
-              {t(`stats.openOccasionLead.${occasion}`)}
-            </p>
-          ) : null}
-        </div>
-
         {openTonight.length > 0 ? (
           (() => {
             const top = openTonight[0];
             const w = top.wine;
             const pairing = w.kimiPairings?.[0];
-            const rest = openTonight.slice(1);
+            const why = formatOpenTonightWhy(top, t);
             return (
-              <>
-                <div className="panel-focus relative w-full overflow-hidden px-4 py-5 sm:px-6 sm:py-6">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(110,31,44,0.1)_0%,transparent_45%,rgba(184,129,74,0.06)_100%)]"
-                  />
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[var(--wine)]"
-                  />
-                  <p className="relative micro-label text-[var(--wine)]">
-                    {occasion === "week"
-                      ? t("stats.openTonight")
-                      : t(`stats.openOccasion.${occasion}`)}
-                  </p>
-                  <div className="relative mt-4 flex flex-wrap items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="display text-3xl leading-none text-ink sm:text-4xl">
-                          {w.name}
-                        </h3>
-                        <DrinkWindowBadge wine={w} size="md" />
-                      </div>
-                      <p className="mt-2 text-sm text-ink-soft">
-                        {w.winery || t("stats.noWinery")}
-                        {w.vintage != null ? ` · ${w.vintage}` : ""}
-                        {w.grape ? ` · ${w.grape}` : ""}
-                        {w.slot ? ` · ${w.slot}` : ""}
+              <div className="panel-focus relative w-full overflow-hidden px-4 py-5 sm:px-6 sm:py-6">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(110,31,44,0.1)_0%,transparent_45%,rgba(184,129,74,0.06)_100%)]"
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[var(--wine)]"
+                />
+                <p className="relative micro-label text-[var(--wine)]">
+                  {t("stats.openTonight")}
+                </p>
+                <div className="relative mt-4 flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="display text-3xl leading-none text-ink sm:text-4xl">
+                        {w.name}
+                      </h3>
+                      <DrinkWindowBadge wine={w} size="md" />
+                    </div>
+                    <p className="mt-2 text-base text-ink-soft">
+                      {w.winery || t("stats.noWinery")}
+                      {w.vintage != null ? ` · ${w.vintage}` : ""}
+                      {w.slot ? ` · ${w.slot}` : ""}
+                    </p>
+                    {why ? (
+                      <p className="mt-2 text-base font-medium leading-snug text-[var(--wine-deep)]">
+                        {why}
                       </p>
-                      {(() => {
-                        const why = formatOpenTonightWhy(top, t);
-                        return why ? (
-                          <p className="mt-2 text-sm font-medium leading-snug text-[var(--wine-deep)]">
-                            {why}
-                          </p>
-                        ) : null;
-                      })()}
-                      {top.reasonKeys.length > 0 ? (
-                        <p className="mt-2 flex flex-wrap gap-1.5">
-                          {top.reasonKeys.map((key) => (
-                            <span
-                              key={key}
-                              className="rounded-[6px] border border-[rgba(110,31,44,0.2)] bg-[rgba(110,31,44,0.06)] px-1.5 py-0.5 text-[11px] text-[var(--wine-deep)]"
-                            >
-                              {t(`stats.openTonightReason.${key}`)}
-                            </span>
-                          ))}
-                        </p>
+                    ) : t("stats.openTonightHeroLead") ? (
+                      <p className="mt-2 text-sm text-ink-soft">
+                        {t("stats.openTonightHeroLead")}
+                      </p>
+                    ) : null}
+                    {pairing ? (
+                      <p className="mt-3 text-base leading-snug text-ink">
+                        {t("stats.openTonightPairing", { dish: pairing })}
+                      </p>
+                    ) : w.kimiTalkHook ? (
+                      <p className="mt-3 text-base leading-snug text-ink line-clamp-2">
+                        {w.kimiTalkHook}
+                      </p>
+                    ) : null}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {onOpenedWine ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary min-h-[48px] px-4 text-base"
+                          onClick={() => onOpenedWine(w)}
+                        >
+                          {t("wine.opened")}
+                        </button>
                       ) : null}
-                      {!formatOpenTonightWhy(top, t) &&
-                      t("stats.openTonightHeroLead") ? (
-                        <p className="mt-2 text-xs text-ink-soft">
-                          {t("stats.openTonightHeroLead")}
-                        </p>
+                      {onLocateWine ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost min-h-[48px] border border-[var(--line)] px-4 text-base"
+                          onClick={() => onLocateWine(w)}
+                        >
+                          {t("cava.takeToMap")}
+                        </button>
                       ) : null}
-                      {pairing ? (
-                        <p className="mt-3 text-sm leading-snug text-ink">
-                          {t("stats.openTonightPairing", { dish: pairing })}
-                        </p>
-                      ) : w.kimiTalkHook ? (
-                        <p className="mt-3 text-sm leading-snug text-ink line-clamp-2">
-                          {w.kimiTalkHook}
-                        </p>
+                      {onSelectWine ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost min-h-[48px] border border-[var(--line)] px-4 text-base"
+                          onClick={() => onSelectWine(w)}
+                        >
+                          {t("stats.openTonightCta")}
+                        </button>
                       ) : null}
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {onOpenedWine ? (
-                          <button
-                            type="button"
-                            className="btn btn-primary min-h-[40px] px-3 text-sm"
-                            onClick={() => onOpenedWine(w)}
-                          >
-                            {t("wine.opened")}
-                          </button>
-                        ) : null}
-                        {onLocateWine ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost min-h-[40px] border border-[var(--line)] px-3 text-sm"
-                            onClick={() => onLocateWine(w)}
-                          >
-                            {t("cava.takeToMap")}
-                          </button>
-                        ) : null}
-                        {onSelectWine ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost min-h-[40px] border border-[var(--line)] px-3 text-sm"
-                            onClick={() => onSelectWine(w)}
-                          >
-                            {t("stats.openTonightCta")}
-                          </button>
-                        ) : null}
-                      </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      {w.cavataleRating != null ? (
-                        <>
-                          <p className="display text-5xl leading-none text-ink sm:text-6xl">
-                            {formatCavataleRating(w.cavataleRating)}
-                          </p>
-                          <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                            {t("wine.rating")}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-sm text-ink-soft">
-                          {t("stats.openTonightNoScore")}
-                        </p>
-                      )}
-                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {w.cavataleRating != null ? (
+                      <p className="display text-5xl leading-none text-ink sm:text-6xl">
+                        {formatCavataleRating(w.cavataleRating)}
+                      </p>
+                    ) : (
+                      <p className="text-base text-ink-soft">
+                        {t("stats.openTonightNoScore")}
+                      </p>
+                    )}
                   </div>
                 </div>
-
-                {rest.length > 0 ? (
-                  <div className="panel-quiet px-3 py-3 sm:px-4">
-                    <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                      {t("stats.openTonightAlso")}
-                    </p>
-                    <ul className="mt-2 space-y-1.5">
-                      {rest.map((pick) => {
-                        const rw = pick.wine;
-                        const rPair = rw.kimiPairings?.[0];
-                        return (
-                          <li
-                            key={rw.id}
-                            className="flex items-start gap-2 rounded-[10px] px-1 py-1 transition hover:bg-[rgba(110,31,44,0.06)]"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => onSelectWine?.(rw)}
-                              className="flex min-w-0 flex-1 items-start justify-between gap-3 rounded-[10px] px-1 py-1 text-left"
-                            >
-                              <span className="min-w-0">
-                                <span className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate font-medium text-ink">
-                                    {rw.name}
-                                  </span>
-                                  <DrinkWindowBadge wine={rw} />
-                                </span>
-                                <span className="mt-0.5 block truncate text-xs text-ink-soft">
-                                  {rw.winery || t("stats.noWinery")}
-                                  {rw.vintage != null ? ` · ${rw.vintage}` : ""}
-                                  {rw.slot ? ` · ${rw.slot}` : ""}
-                                  {rPair ? ` · ${rPair}` : ""}
-                                </span>
-                                {(() => {
-                                  const why = formatOpenTonightWhy(pick, t);
-                                  return why ? (
-                                    <span className="mt-0.5 block text-xs text-[var(--wine-deep)] line-clamp-1">
-                                      {why}
-                                    </span>
-                                  ) : null;
-                                })()}
-                              </span>
-                              <span className="shrink-0 text-right">
-                                {rw.cavataleRating != null ? (
-                                  <span className="display block text-lg leading-none text-ink">
-                                    {formatCavataleRating(rw.cavataleRating)}
-                                  </span>
-                                ) : (
-                                  <span className="text-xs text-ink-soft">—</span>
-                                )}
-                              </span>
-                            </button>
-                            {onOpenedWine ? (
-                              <button
-                                type="button"
-                                className="btn btn-ghost mt-0.5 shrink-0 border border-[var(--line)] px-2 py-1.5 text-[11px]"
-                                onClick={() => onOpenedWine(rw)}
-                              >
-                                {t("wine.opened")}
-                              </button>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ) : null}
-              </>
+              </div>
             );
           })()
         ) : (
@@ -737,10 +604,6 @@ export function StatsDashboard({
       </section>
 
       <DrinkWindowNotifyOptIn wines={wines} />
-
-      {insights.toReplenish.length > 0 ? (
-        <ReplenishBlock items={insights.toReplenish} />
-      ) : null}
 
       <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
         {/* País */}
@@ -1157,6 +1020,8 @@ function MomentGroup({
   onSelectWine?: (wine: Wine) => void;
 }) {
   const t = useT();
+  /** Peak starts open — the rest stay collapsed until tapped. */
+  const [open, setOpen] = useState(status === "peak");
   const [showAll, setShowAll] = useState(false);
   if (status === "unknown") return null;
   const accent = MOMENT_ACCENT[status];
@@ -1169,105 +1034,83 @@ function MomentGroup({
 
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <p
-          className="text-[11px] font-medium uppercase tracking-[0.14em]"
+      <button
+        type="button"
+        className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[10px] px-1 text-left transition hover:bg-[rgba(110,31,44,0.05)]"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span
+          className="text-sm font-medium tracking-wide"
           style={{ color: accent }}
         >
           {t(`drinkWindow.status.${status}`)}
           <span className="ml-2 font-normal tabular-nums text-ink-soft">
             {wines.length}
           </span>
-        </p>
-      </div>
-      <ul className="mt-2 space-y-1">
-        {visible.map((w) => {
-          const win = computeDrinkWindow(w);
-          return (
-            <li key={w.id}>
-              <button
-                type="button"
-                onClick={() => onSelectWine?.(w)}
-                className="flex w-full items-start justify-between gap-3 rounded-[10px] px-2 py-2 text-left transition hover:bg-[rgba(110,31,44,0.06)]"
-              >
-                <span className="min-w-0">
-                  <span className="truncate font-medium text-ink">{w.name}</span>
-                  <span className="mt-0.5 block truncate text-xs text-ink-soft">
-                    {w.winery || t("stats.noWinery")}
-                    {w.vintage != null ? ` · ${w.vintage}` : ""}
-                    {w.slot ? ` · ${w.slot}` : ""}
-                    {win ? ` · ${win.drinkFrom}–${win.drinkBy}` : ""}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  {w.cavataleRating != null ? (
-                    <span className="display block text-lg leading-none text-ink">
-                      {formatCavataleRating(w.cavataleRating)}
+        </span>
+        <span className="shrink-0 text-base text-ink-soft" aria-hidden>
+          {open ? "−" : "+"}
+        </span>
+      </button>
+      {open ? (
+        <>
+          <ul className="mt-1 space-y-1">
+            {visible.map((w) => {
+              const win = computeDrinkWindow(w);
+              return (
+                <li key={w.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectWine?.(w)}
+                    className="flex w-full items-start justify-between gap-3 rounded-[10px] px-2 py-2.5 text-left transition hover:bg-[rgba(110,31,44,0.06)]"
+                  >
+                    <span className="min-w-0">
+                      <span className="truncate font-medium text-ink">
+                        {w.name}
+                      </span>
+                      <span className="mt-0.5 block truncate text-sm text-ink-soft">
+                        {w.winery || t("stats.noWinery")}
+                        {w.vintage != null ? ` · ${w.vintage}` : ""}
+                        {w.slot ? ` · ${w.slot}` : ""}
+                        {win ? ` · ${win.drinkFrom}–${win.drinkBy}` : ""}
+                      </span>
                     </span>
-                  ) : (
-                    <span className="text-xs text-ink-soft">—</span>
-                  )}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {hidden > 0 ? (
-        <button
-          type="button"
-          className="mt-1 min-h-[36px] px-2 text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-          onClick={() => setShowAll(true)}
-        >
-          {t("stats.byMomentShowMore", { count: hidden })}
-        </button>
-      ) : null}
-      {showAll && wines.length > previewLimit ? (
-        <button
-          type="button"
-          className="mt-1 min-h-[36px] px-2 text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-          onClick={() => setShowAll(false)}
-        >
-          {t("stats.byMomentShowLess")}
-        </button>
+                    <span className="shrink-0 text-right">
+                      {w.cavataleRating != null ? (
+                        <span className="display block text-lg leading-none text-ink">
+                          {formatCavataleRating(w.cavataleRating)}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-ink-soft">—</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {hidden > 0 ? (
+            <button
+              type="button"
+              className="mt-1 min-h-[44px] px-2 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+              onClick={() => setShowAll(true)}
+            >
+              {t("stats.byMomentShowMore", { count: hidden })}
+            </button>
+          ) : null}
+          {showAll && wines.length > previewLimit ? (
+            <button
+              type="button"
+              className="mt-1 min-h-[44px] px-2 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+              onClick={() => setShowAll(false)}
+            >
+              {t("stats.byMomentShowLess")}
+            </button>
+          ) : null}
+        </>
       ) : null}
     </div>
-  );
-}
-
-function stars(n: number): string {
-  return `${"★".repeat(n)}${"☆".repeat(5 - n)}`;
-}
-
-function ReplenishBlock({ items }: { items: ReplenishItem[] }) {
-  const t = useT();
-  return (
-    <section className="panel-quiet p-4 sm:p-5">
-      <Header title={t("stats.replenish")} />
-      <ul className="mt-4 space-y-2">
-        {items.map((item) => (
-          <li
-            key={`${item.name}|${item.winery}`}
-            className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-[10px] border border-transparent px-1 py-2"
-          >
-            <CountryFlag country={item.country} size="sm" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-ink">{item.name}</p>
-              <p className="truncate text-xs text-ink-soft">
-                {item.winery || t("stats.noWinery")}
-                <span className="ml-2 text-[var(--wine)]">{stars(item.myRating)}</span>
-              </p>
-              {item.note ? (
-                <p className="mt-0.5 line-clamp-2 text-xs text-ink">{item.note}</p>
-              ) : null}
-            </div>
-            <span className="shrink-0 text-right text-xs text-ink-soft">
-              {item.inStock === 0 ? t("stats.empty") : t("stats.lastOne")}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

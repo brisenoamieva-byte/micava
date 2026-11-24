@@ -55,6 +55,8 @@ type Props = {
   onMove?: (wine: Wine) => void;
   /** Jump to map and pulse this bottle’s slot. */
   onLocate?: (wine: Wine) => void;
+  /** After story wow — invite a friend to Cavatale. */
+  onInviteFriend?: () => void;
 };
 
 export function WineDetail({
@@ -71,6 +73,7 @@ export function WineDetail({
   onSaveVerifiedPrice,
   onMove,
   onLocate,
+  onInviteFriend,
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
@@ -86,6 +89,8 @@ export function WineDetail({
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionDraft, setCorrectionDraft] = useState("");
   const [correctionError, setCorrectionError] = useState("");
+  const [showMore, setShowMore] = useState(false);
+  const [showInviteNudge, setShowInviteNudge] = useState(false);
   const researchAbortRef = useRef<AbortController | null>(null);
   const priceVerifyAbortRef = useRef<AbortController | null>(null);
 
@@ -102,11 +107,25 @@ export function WineDetail({
     setCorrectionOpen(false);
     setCorrectionDraft(wine?.kimiUserNote ?? "");
     setCorrectionError("");
+    setShowMore(false);
+    setShowInviteNudge(false);
     researchAbortRef.current?.abort();
     researchAbortRef.current = null;
     priceVerifyAbortRef.current?.abort();
     priceVerifyAbortRef.current = null;
   }, [wine?.id]);
+
+  useEffect(() => {
+    if (!researchJustDone || !onInviteFriend) return;
+    try {
+      const key = "micava.storyWow.invite";
+      if (localStorage.getItem(key) === "1") return;
+      setShowInviteNudge(true);
+      localStorage.setItem(key, "1");
+    } catch {
+      setShowInviteNudge(true);
+    }
+  }, [researchJustDone, onInviteFriend]);
 
   useEffect(() => {
     let cancelled = false;
@@ -696,18 +715,6 @@ export function WineDetail({
             </div>
           ) : null}
 
-          {hasDiscoveryStory && !kimiLoading ? (
-            <button
-              type="button"
-              className="btn btn-primary mt-3 min-h-[44px] w-full px-3 text-sm disabled:opacity-60 sm:w-auto"
-              disabled={kimiLoading}
-              aria-busy={kimiLoading}
-              onClick={() => void handleKimiResearch()}
-            >
-              {t("wine.retellStory")}
-            </button>
-          ) : null}
-
           {hasDiscoveryStory && kimiLoading ? (
             <div className="mt-3">
               <ThinkingIndicator tone="wine" size="sm" label={t("wine.telling")} />
@@ -717,28 +724,28 @@ export function WineDetail({
           {hasDiscoveryStory ? (
             <div className="mt-4 space-y-4">
               <div className="rounded-[14px] border border-[rgba(110,31,44,0.2)] bg-[rgba(110,31,44,0.05)] px-3 py-3 sm:px-4 sm:py-4">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--wine)]">
+                <p className="micro-label text-[var(--wine)]">
                   {t("wine.mesaLabel")}
                 </p>
                 {wine.kimiTalkHook ? (
-                  <p className="display mt-2 text-[1.35rem] leading-snug text-ink sm:text-[1.5rem]">
+                  <p className="display mt-2 text-[1.45rem] leading-snug text-ink sm:text-[1.6rem]">
                     {wine.kimiTalkHook}
                   </p>
                 ) : null}
                 {wine.kimiPairings?.[0] ? (
-                  <p className="mt-2 text-sm text-ink">
+                  <p className="mt-2 text-base text-ink">
                     <span className="text-ink-soft">{t("wine.suggestedPairing")}: </span>
                     {wine.kimiPairings[0]}
                   </p>
                 ) : null}
                 {wine.kimiCuriosity ? (
-                  <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  <p className="mt-2 text-base leading-relaxed text-ink-soft">
                     {wine.kimiCuriosity}
                   </p>
                 ) : null}
                 <button
                   type="button"
-                  className="btn btn-primary mt-3 min-h-[44px] w-full px-3 text-sm sm:w-auto"
+                  className="btn btn-primary mt-4 min-h-[52px] w-full px-3 text-base"
                   onClick={() => void handleShare("mesa")}
                 >
                   {shareHint ?? t("wine.shareMesa")}
@@ -746,119 +753,165 @@ export function WineDetail({
               </div>
               {wine.kimiSummary ? (
                 <div className="reveal-in-delay">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                  <p className="micro-label text-ink-soft">
                     {t("wine.story")}
                   </p>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-ink sm:text-base">
+                  <p className="mt-1.5 text-base leading-relaxed text-ink">
                     {wine.kimiSummary}
                   </p>
                 </div>
               ) : null}
+              {!kimiLoading ? (
+                <button
+                  type="button"
+                  className="min-h-[44px] text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-60"
+                  disabled={kimiLoading}
+                  onClick={() => void handleKimiResearch()}
+                >
+                  {t("wine.retellQuiet")}
+                </button>
+              ) : null}
               {thinStoryHint && researchJustDone && !kimiLoading ? (
-                <p className="text-xs leading-relaxed text-ink-soft">
-                  Si suena a ficha de tienda,{" "}
-                  <button
-                    type="button"
-                    className="underline underline-offset-2 hover:text-ink"
-                    disabled={kimiLoading}
-                    onClick={() => void handleKimiResearch()}
-                  >
-                    {t("common.refresh")}
-                  </button>{" "}
-                  suele dar otra versión.
+                <p className="text-sm leading-relaxed text-ink-soft">
+                  {t("scan.thinStoryHint")}
                 </p>
               ) : null}
-
-              {!kimiLoading ? (
-                <div className="pt-1">
-                  {!correctionOpen ? (
-                    <button
-                      type="button"
-                      className="text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-                      disabled={kimiLoading}
-                      onClick={() => {
-                        setCorrectionOpen(true);
-                        setCorrectionError("");
-                        if (!correctionDraft && wine.kimiUserNote) {
-                          setCorrectionDraft(wine.kimiUserNote);
-                        }
-                      }}
-                    >
-                      {t("wine.somethingWrong")}
-                    </button>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                        {t("wine.reportError")}
-                      </p>
-                      <p className="text-xs leading-relaxed text-ink-soft">
-                        Señala qué está mal (dato concreto). No inventamos
-                        biografías a pedido. La IA contrastará tu nota; no la
-                        tomará como verdad automática.
-                      </p>
-                      <label className="sr-only" htmlFor="kimi-correction-note">
-                        {t("wine.correctionAria")}
-                      </label>
-                      <textarea
-                        id="kimi-correction-note"
-                        rows={3}
-                        maxLength={500}
-                        value={correctionDraft}
-                        disabled={kimiLoading}
-                        placeholder={t("wine.correctionPlaceholder")}
-                        className="w-full resize-y rounded-[10px] border border-[rgba(110,31,44,0.22)] bg-[rgba(255,252,247,0.8)] px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-soft/70 focus:border-[rgba(110,31,44,0.45)] focus:outline-none"
-                        onChange={(e) => {
-                          setCorrectionDraft(e.target.value);
-                          if (correctionError) setCorrectionError("");
-                        }}
-                      />
-                      {correctionError ? (
-                        <p className="text-xs text-[var(--wine)]" role="alert">
-                          {correctionError}
-                        </p>
-                      ) : null}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-ghost min-h-[40px] px-3 text-sm disabled:opacity-60"
-                          disabled={kimiLoading}
-                          onClick={() => handleSubmitCorrection()}
-                        >
-                          {t("wine.requestReview")}
-                        </button>
-                        <button
-                          type="button"
-                          className="text-xs text-ink-soft underline-offset-2 hover:underline"
-                          disabled={kimiLoading}
-                          onClick={() => {
-                            setCorrectionOpen(false);
-                            setCorrectionError("");
-                          }}
-                        >
-                          {t("common.cancel")}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+              {showInviteNudge && onInviteFriend ? (
+                <div className="rounded-[12px] border border-[var(--line)] bg-[rgba(255,252,247,0.75)] px-3 py-3">
+                  <p className="text-sm font-medium text-ink">
+                    {t("cava.inviteAfterStoryTitle")}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    {t("cava.inviteAfterStoryBody")}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost mt-3 min-h-[44px] w-full text-sm sm:w-auto"
+                    onClick={() => {
+                      setShowInviteNudge(false);
+                      onInviteFriend();
+                    }}
+                  >
+                    {t("cava.inviteAfterStoryCta")}
+                  </button>
                 </div>
               ) : null}
 
             </div>
           ) : null}
+        </div>
+      ) : null}
 
-          {hasKimi && wine.cavataleRating != null ? (
-            <div className="mt-4">
+      {onOpened ? (
+        <div className="mt-5">
+          <button
+            type="button"
+            className="btn btn-primary min-h-[48px] min-w-0 w-full px-3 text-base"
+            onClick={() => onOpened(wine)}
+          >
+            {t("wine.opened")}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="mt-5 border-t border-[var(--line)] pt-4">
+        <button
+          type="button"
+          className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[10px] px-1 text-left text-base font-medium text-ink"
+          aria-expanded={showMore}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <span>{showMore ? t("wine.seeLessBottle") : t("wine.seeMoreBottle")}</span>
+          <span className="text-ink-soft" aria-hidden>
+            {showMore ? "−" : "+"}
+          </span>
+        </button>
+
+        {showMore ? (
+          <div className="mt-4 space-y-5">
+            {onSaveKimiResearch && hasDiscoveryStory && !kimiLoading ? (
+              <div>
+                {!correctionOpen ? (
+                  <button
+                    type="button"
+                    className="min-h-[44px] text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+                    disabled={kimiLoading}
+                    onClick={() => {
+                      setCorrectionOpen(true);
+                      setCorrectionError("");
+                      if (!correctionDraft && wine.kimiUserNote) {
+                        setCorrectionDraft(wine.kimiUserNote);
+                      }
+                    }}
+                  >
+                    {t("wine.somethingWrong")}
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="micro-label text-ink-soft">
+                      {t("wine.reportError")}
+                    </p>
+                    <p className="text-sm leading-relaxed text-ink-soft">
+                      {t("wine.correctionHelp")}
+                    </p>
+                    <label className="sr-only" htmlFor="kimi-correction-note">
+                      {t("wine.correctionAria")}
+                    </label>
+                    <textarea
+                      id="kimi-correction-note"
+                      rows={3}
+                      maxLength={500}
+                      value={correctionDraft}
+                      disabled={kimiLoading}
+                      placeholder={t("wine.correctionPlaceholder")}
+                      className="w-full resize-y rounded-[10px] border border-[rgba(110,31,44,0.22)] bg-[rgba(255,252,247,0.8)] px-3 py-2 text-base leading-relaxed text-ink placeholder:text-ink-soft/70 focus:border-[rgba(110,31,44,0.45)] focus:outline-none"
+                      onChange={(e) => {
+                        setCorrectionDraft(e.target.value);
+                        if (correctionError) setCorrectionError("");
+                      }}
+                    />
+                    {correctionError ? (
+                      <p className="text-sm text-[var(--wine)]" role="alert">
+                        {correctionError}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-ghost min-h-[44px] px-3 text-sm disabled:opacity-60"
+                        disabled={kimiLoading}
+                        onClick={() => handleSubmitCorrection()}
+                      >
+                        {t("wine.requestReview")}
+                      </button>
+                      <button
+                        type="button"
+                        className="min-h-[44px] text-sm text-ink-soft underline-offset-2 hover:underline"
+                        disabled={kimiLoading}
+                        onClick={() => {
+                          setCorrectionOpen(false);
+                          setCorrectionError("");
+                        }}
+                      >
+                        {t("common.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {hasKimi && wine.cavataleRating != null ? (
               <CavataleRatingCard
                 rating={wine.cavataleRating}
                 parts={wine.cavataleParts}
                 evidence={wine.cavataleEvidence}
               />
-            </div>
-          ) : null}
+            ) : null}
 
-          {showPriceReference ? (
-            <div className="mt-4 space-y-3 border-t border-[rgba(110,31,44,0.14)] pt-4">
-              <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+            {showPriceReference ? (
+            <div className="space-y-3">
+              <p className="micro-label text-ink-soft">
                 {t("wine.priceReference")}
               </p>
               {refsAllMatch ? (
@@ -873,7 +926,7 @@ export function WineDetail({
                 <>
                   {priceNeedsApply ? (
                     <>
-                      <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      <p className="micro-label text-ink-soft">
                         {t("wine.estimatedPrice")}
                       </p>
                       <p className="mt-1 text-sm text-ink">
@@ -965,110 +1018,94 @@ export function WineDetail({
                 </p>
               ) : null}
             </div>
-          ) : null}
-        </div>
-      ) : null}
+            ) : null}
 
-      <dl className="mt-5 space-y-3 border-t border-[var(--line)] pt-4 sm:mt-6 sm:pt-5">
-        {facts.map((f) => (
-          <div
-            key={f.label}
-            className="grid grid-cols-[88px_1fr] gap-2 text-sm sm:grid-cols-[110px_1fr] sm:gap-3"
-          >
-            <dt className="text-ink-soft">{f.label}</dt>
-            <dd className="break-words text-ink">{f.value}</dd>
-          </div>
-        ))}
-      </dl>
+            <dl className="space-y-3 border-t border-[var(--line)] pt-4">
+              {facts.map((f) => (
+                <div
+                  key={f.label}
+                  className="grid grid-cols-[100px_1fr] gap-2 text-base sm:grid-cols-[120px_1fr] sm:gap-3"
+                >
+                  <dt className="text-ink-soft">{f.label}</dt>
+                  <dd className="break-words text-ink">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
 
-      <div className="mt-5 border-t border-[var(--line)] pt-4">
-        <p className="micro-label text-ink-soft">{t("wine.suggestedPairing")}</p>
-        <p className="mt-1 text-xs text-ink-soft">
-          {pairing.source === "ia"
-            ? `IA · ${pairing.note}`
-            : pairing.note}
-        </p>
-        {pairing.source === "reglas" && onSaveKimiResearch && !hasKimi ? (
-          <p className="mt-1 text-xs text-ink-soft">
-            Genérico por uva/estilo. Al contar la historia, la IA lo afina
-            para esta botella.
-          </p>
-        ) : null}
-        <p className="mt-3 text-sm leading-relaxed text-ink">
-          {pairing.dishes.join(" · ")}
-        </p>
-      </div>
-
-      {(onOpened || onEdit || onRemove || onMove || onLocate) && (
-        <div className="mt-6 min-w-0 space-y-2 border-t border-[var(--line)] pt-4">
-          {onOpened ? (
-            <button
-              type="button"
-              className="btn btn-primary min-h-[44px] min-w-0 w-full px-3"
-              onClick={() => onOpened(wine)}
-            >
-              {t("wine.opened")}
-            </button>
-          ) : null}
-          {(onEdit || onRemove || onMove || onLocate) && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {onLocate && wine.slot && wine.slot !== "abajo" ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost min-h-[44px] min-w-0 w-full px-3"
-                  onClick={() => onLocate(wine)}
-                >
-                  {t("cava.takeToMap")}
-                </button>
-              ) : null}
-              {onMove ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost min-h-[44px] min-w-0 w-full px-3"
-                  onClick={() => onMove(wine)}
-                >
-                  {!wine.slot || wine.slot === "abajo"
-                    ? t("wine.needsPlaceCta")
-                    : t("wine.moveFurniture")}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-ghost min-h-[44px] min-w-0 w-full px-3"
-                onClick={() => void handleShare("full")}
-              >
-                {shareHint ?? t("common.share")}
-              </button>
-              {onEdit ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost min-h-[44px] min-w-0 w-full px-3"
-                  onClick={() => onEdit(wine)}
-                >
-                  {t("common.edit")}
-                </button>
-              ) : null}
-              {onRemove ? (
-                <button
-                  type="button"
-                  className="btn min-h-[44px] min-w-0 w-full border border-[rgba(110,31,44,0.35)] bg-[rgba(110,31,44,0.08)] px-3 text-[var(--wine-deep)] sm:col-span-2"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        t("wine.confirmRemoveNamed", { name: wine.name })
-                      )
-                    ) {
-                      onRemove(wine);
-                    }
-                  }}
-                >
-                  {t("wine.remove")}
-                </button>
-              ) : null}
+            <div className="border-t border-[var(--line)] pt-4">
+              <p className="micro-label text-ink-soft">
+                {t("wine.suggestedPairing")}
+              </p>
+              <p className="mt-1 text-sm text-ink-soft">
+                {pairing.source === "ia"
+                  ? `IA · ${pairing.note}`
+                  : pairing.note}
+              </p>
+              <p className="mt-3 text-base leading-relaxed text-ink">
+                {pairing.dishes.join(" · ")}
+              </p>
             </div>
-          )}
-        </div>
-      )}
+
+            {(onEdit || onRemove || onMove || onLocate) && (
+              <div className="grid grid-cols-1 gap-2 border-t border-[var(--line)] pt-4 sm:grid-cols-2">
+                {onLocate && wine.slot && wine.slot !== "abajo" ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-[48px] min-w-0 w-full px-3"
+                    onClick={() => onLocate(wine)}
+                  >
+                    {t("cava.takeToMap")}
+                  </button>
+                ) : null}
+                {onMove ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-[48px] min-w-0 w-full px-3"
+                    onClick={() => onMove(wine)}
+                  >
+                    {!wine.slot || wine.slot === "abajo"
+                      ? t("wine.needsPlaceCta")
+                      : t("wine.moveFurniture")}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-ghost min-h-[48px] min-w-0 w-full px-3"
+                  onClick={() => void handleShare("full")}
+                >
+                  {shareHint ?? t("common.share")}
+                </button>
+                {onEdit ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-[48px] min-w-0 w-full px-3"
+                    onClick={() => onEdit(wine)}
+                  >
+                    {t("common.edit")}
+                  </button>
+                ) : null}
+                {onRemove ? (
+                  <button
+                    type="button"
+                    className="btn min-h-[48px] min-w-0 w-full border border-[rgba(110,31,44,0.35)] bg-[rgba(110,31,44,0.08)] px-3 text-[var(--wine-deep)] sm:col-span-2"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          t("wine.confirmRemoveNamed", { name: wine.name })
+                        )
+                      ) {
+                        onRemove(wine);
+                      }
+                    }}
+                  >
+                    {t("wine.remove")}
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -43,12 +43,12 @@
   --font-display: var(--font-cormorant);
 }
 
-/* Shared micro-labels (auth + detail sections): weight helps tiny caps track */
+/* Section labels — readable for ~60+ (avoid tiny caps) */
 .micro-label {
-  font-size: 0.75rem; /* 12px — clearer than 11px on warm surfaces */
+  font-size: 0.8125rem; /* 13px */
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-transform: none;
 }
 
 /* Dual wordmark: structured cellar + spoken story */
@@ -137,6 +137,8 @@ body {
     linear-gradient(180deg, #e8e2d6 0%, var(--bg) 38%, #ddd5c6 100%);
   background-attachment: fixed;
   font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   padding-left: env(safe-area-inset-left);
@@ -580,18 +582,25 @@ select {
 }
 
 .mobile-nav-btn {
-  min-height: 44px;
+  min-height: 48px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 0.8rem;
+  font-size: 0.9375rem; /* 15px — clearer on phone for ~60+ */
   font-weight: 500;
-  padding: 0.55rem 0.4rem;
+  padding: 0.55rem 0.35rem;
   transition:
     background 0.3s var(--ease),
     border-color 0.3s var(--ease),
     color 0.3s var(--ease);
+}
+
+.mobile-nav-btn--primary {
+  color: var(--wine-deep);
+  border-color: rgba(106, 26, 40, 0.28);
+  background: rgba(106, 26, 40, 0.1);
+  font-weight: 600;
 }
 
 .mobile-nav-btn[aria-current="page"] {

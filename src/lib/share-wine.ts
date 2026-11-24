@@ -9,12 +9,12 @@ export function buildInviteFriendText(): string {
   return [
     "Te invito a Cavatale — es gratis.",
     "",
-    "Sirve para tres cosas:",
-    "1) Tomar foto de la etiqueta y guardar la botella (rating y precio).",
-    "2) Ver tu cava en un mapa (dónde está cada una).",
-    "3) Pedir la historia del vino para contar en la mesa.",
+    "Es muy fácil:",
+    "1) Sacas foto a la etiqueta.",
+    "2) Te cuenta la historia del vino para la mesa.",
+    "3) Si quieres, la acomodas en el mapa de tu cava.",
     "",
-    "También puedes compartir el link de tu cava con alguien.",
+    "Ideal para compartir por WhatsApp cuando descorchas.",
     "",
     `Crea tu cava aquí (1 minuto): ${CAVATALE_REGISTRO_URL}`,
   ].join("\n");

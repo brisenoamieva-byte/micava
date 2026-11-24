@@ -74,16 +74,16 @@ export function InstallAppHint() {
   if (!deferred && !showIosTip) return null;
 
   return (
-    <div className="mt-4 rounded-[12px] border border-[rgba(110,31,44,0.22)] bg-[rgba(110,31,44,0.06)] p-3 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="mt-4 rounded-[12px] border border-[rgba(110,31,44,0.22)] bg-[rgba(110,31,44,0.06)] p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink">{t("install.homeTitle")}</p>
+          <p className="text-base font-medium text-ink">{t("install.homeTitle")}</p>
           {deferred ? (
-            <p className="mt-0.5 text-xs text-ink-soft sm:text-sm">
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
               {t("install.androidBody")}
             </p>
           ) : (
-            <p className="mt-0.5 text-xs text-ink-soft sm:text-sm">
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
               {t("install.iosBody")}
             </p>
           )}
@@ -92,7 +92,7 @@ export function InstallAppHint() {
           {deferred ? (
             <button
               type="button"
-              className="btn btn-primary min-h-[36px] px-3 text-sm"
+              className="btn btn-primary min-h-[48px] px-4 text-base"
               onClick={() => void install()}
             >
               {t("install.installButton")}
@@ -100,7 +100,7 @@ export function InstallAppHint() {
           ) : null}
           <button
             type="button"
-            className="min-h-[36px] px-2 text-sm text-ink-soft hover:text-ink"
+            className="min-h-[48px] px-3 text-base text-ink-soft hover:text-ink"
             onClick={dismiss}
           >
             {t("guide.skip")}

@@ -19,6 +19,7 @@ import {
 import type { Encounter, EncounterDraft, WineDraft } from "@/lib/types";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
+import { buildMesaShareText, shareOrCopyText } from "@/lib/share-wine";
 import { countryDisplayName } from "@/lib/wines";
 
 type Step = "identify" | "story";
@@ -107,6 +108,8 @@ export function EncuentroModal({
   const [kimiLoading, setKimiLoading] = useState(false);
   const [thinHint, setThinHint] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [shareHint, setShareHint] = useState<string | null>(null);
+  const [showExtras, setShowExtras] = useState(false);
   const [scanImages, setScanImages] = useState<string[]>([]);
   const scanAbortRef = useRef<AbortController | null>(null);
   const enrichAbortRef = useRef<AbortController | null>(null);
@@ -132,6 +135,8 @@ export function EncuentroModal({
     setKimiLoading(false);
     setThinHint(false);
     setSaved(false);
+    setShareHint(null);
+    setShowExtras(false);
     setScanImages([]);
     scanAbortRef.current?.abort();
     enrichAbortRef.current?.abort();
@@ -368,6 +373,23 @@ export function EncuentroModal({
     research.kimiSummary || research.kimiCuriosity || research.kimiTalkHook
   );
 
+  async function handleShareWhatsapp() {
+    const text = buildMesaShareText({
+      name: identity.name.trim(),
+      winery: identity.winery.trim(),
+      vintage: identity.vintage,
+      kimiTalkHook: research.kimiTalkHook,
+      kimiCuriosity: research.kimiCuriosity,
+      kimiPairings: research.kimiPairings,
+      slot: null,
+    });
+    const result = await shareOrCopyText(text, identity.name.trim());
+    if (result === "copied") {
+      setShareHint(t("common.copied"));
+      window.setTimeout(() => setShareHint(null), 2000);
+    }
+  }
+
   function handleSave(alsoAdd: boolean) {
     if (saved) return;
     if (!hasStory) {
@@ -423,7 +445,7 @@ export function EncuentroModal({
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--wine)]">
+            <p className="micro-label text-[var(--wine)]">
               {t("cava.scanBottle")}
             </p>
             <h2 id="encuentro-title" className="display mt-1 text-2xl text-ink">
@@ -473,7 +495,7 @@ export function EncuentroModal({
             <p className="text-center text-xs text-ink-soft">{t("scan.orWriteName")}</p>
 
             <label className="block">
-              <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+              <span className="micro-label mb-1 block text-ink-soft">
                 {t("wine.name")} *
               </span>
               <input
@@ -488,7 +510,7 @@ export function EncuentroModal({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+              <span className="micro-label mb-1 block text-ink-soft">
                 {t("wine.winery")}
               </span>
               <input
@@ -503,7 +525,7 @@ export function EncuentroModal({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                <span className="micro-label mb-1 block text-ink-soft">
                   {t("wine.country")}
                 </span>
                 <input
@@ -518,7 +540,7 @@ export function EncuentroModal({
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                <span className="micro-label mb-1 block text-ink-soft">
                   {t("wine.year")}
                 </span>
                 <input
@@ -537,7 +559,7 @@ export function EncuentroModal({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                <span className="micro-label mb-1 block text-ink-soft">
                   {t("wine.type")}
                 </span>
                 <input
@@ -549,7 +571,7 @@ export function EncuentroModal({
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                <span className="micro-label mb-1 block text-ink-soft">
                   {t("wine.region")}
                 </span>
                 <input
@@ -562,7 +584,7 @@ export function EncuentroModal({
               </label>
             </div>
             <label className="block">
-              <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+              <span className="micro-label mb-1 block text-ink-soft">
                 {t("wine.grape")}
               </span>
               <input
@@ -628,73 +650,50 @@ export function EncuentroModal({
 
               {hasStory ? (
                 <div className="mt-2 space-y-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--wine)]">
-                      {t("scan.thisBottle")}
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-ghost min-h-[40px] shrink-0 px-3 text-sm disabled:opacity-60"
-                      disabled={kimiLoading}
-                      onClick={() => void handleResearch()}
-                    >
-                      {kimiLoading ? (
-                        <ThinkingIndicator
-                          tone="wine"
-                          size="sm"
-                          label={t("wine.telling")}
-                        />
-                      ) : (
-                        t("common.refresh")
-                      )}
-                    </button>
-                  </div>
+                  <p className="micro-label text-[var(--wine)]">
+                    {t("scan.thisBottle")}
+                  </p>
                   {research.kimiTalkHook ? (
                     <div className="tale-hook">
-                      <p className="tale-hook-label text-[11px] uppercase tracking-[0.16em]">
+                      <p className="tale-hook-label micro-label">
                         {t("wine.talkHook")}
                       </p>
-                      <p className="display mt-2 text-[1.4rem] leading-snug sm:text-[1.55rem]">
+                      <p className="display mt-2 text-[1.45rem] leading-snug sm:text-[1.6rem]">
                         {research.kimiTalkHook}
                       </p>
                     </div>
                   ) : null}
                   {research.kimiSummary ? (
                     <div>
-                      <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      <p className="micro-label text-ink-soft">
                         {t("wine.story")}
                       </p>
-                      <p className="mt-1.5 text-[15px] leading-relaxed text-ink">
+                      <p className="mt-1.5 text-base leading-relaxed text-ink">
                         {research.kimiSummary}
                       </p>
                     </div>
                   ) : null}
                   {research.kimiCuriosity ? (
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                        {t("wine.curiosity")}
-                      </p>
-                      <p className="mt-1.5 text-sm leading-relaxed text-ink">
-                        {research.kimiCuriosity}
-                      </p>
-                    </div>
+                    <p className="text-base leading-relaxed text-ink-soft">
+                      {research.kimiCuriosity}
+                    </p>
                   ) : null}
                   {thinHint ? (
-                    <p className="text-xs text-ink-soft">
+                    <p className="text-sm text-ink-soft">
                       {t("scan.thinStoryHint")}
                     </p>
                   ) : null}
-                  {research.cavataleRating != null ? (
-                    <CavataleRatingCard
-                      rating={research.cavataleRating}
-                      parts={research.cavataleParts}
-                      evidence={research.cavataleEvidence}
-                      rubric={t("scan.cavataleRubric")}
-                    />
-                  ) : null}
+
                   <button
                     type="button"
-                    className="btn btn-primary min-h-[48px] w-full text-base disabled:opacity-60"
+                    className="btn btn-primary min-h-[52px] w-full text-base"
+                    onClick={() => void handleShareWhatsapp()}
+                  >
+                    {shareHint ?? t("scan.shareWhatsappFirst")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-[48px] w-full text-base disabled:opacity-60"
                     disabled={saved}
                     onClick={() => handleSave(false)}
                   >
@@ -703,12 +702,53 @@ export function EncuentroModal({
                   {onAlsoAddToCava ? (
                     <button
                       type="button"
-                      className="btn btn-ghost min-h-[44px] w-full text-sm disabled:opacity-60"
+                      className="btn btn-ghost min-h-[48px] w-full text-base disabled:opacity-60"
                       disabled={saved}
                       onClick={() => handleSave(true)}
                     >
                       {t("scan.saveAndAdd")}
                     </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    className="min-h-[44px] text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-60"
+                    disabled={kimiLoading}
+                    onClick={() => void handleResearch()}
+                  >
+                    {kimiLoading ? (
+                      <ThinkingIndicator
+                        tone="wine"
+                        size="sm"
+                        label={t("wine.telling")}
+                      />
+                    ) : (
+                      t("wine.retellQuiet")
+                    )}
+                  </button>
+
+                  {research.cavataleRating != null ? (
+                    <div>
+                      <button
+                        type="button"
+                        className="min-h-[44px] text-sm font-medium text-ink underline-offset-2 hover:underline"
+                        onClick={() => setShowExtras((v) => !v)}
+                      >
+                        {showExtras
+                          ? t("wine.seeLessBottle")
+                          : t("wine.seeMoreBottle")}
+                      </button>
+                      {showExtras ? (
+                        <div className="mt-3">
+                          <CavataleRatingCard
+                            rating={research.cavataleRating}
+                            parts={research.cavataleParts}
+                            evidence={research.cavataleEvidence}
+                            rubric={t("scan.cavataleRubric")}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               ) : null}

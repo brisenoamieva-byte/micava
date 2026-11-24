@@ -614,6 +614,9 @@ export default function CavaPage() {
     onEdit: openEdit,
     onRemove: (w: Wine) => handleDepart(w, "removed"),
     onOpened: (w: Wine) => openDepart(w, "opened"),
+    onInviteFriend: () => {
+      void handleInviteFriend();
+    },
     onSaveKimiResearch: (w: Wine, research: Parameters<typeof saveKimiResearch>[1]) =>
       saveKimiResearch(w.id, research),
     onSaveKimiUserNote: (w: Wine, note: string | null) =>
@@ -919,12 +922,12 @@ export default function CavaPage() {
           <div className="min-w-0">
             <BrandMark size="md" />
             <DisplayNameEditor />
-            {/* Desktop only — mobile uses bottom nav for Cava/Pulso */}
+            {/* Desktop only — mobile uses bottom nav Botellas / Escanear / Mapa */}
             <div className="mt-3 hidden xl:inline-flex rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] p-1">
               <button
                 type="button"
                 className={[
-                  "min-h-[36px] rounded-[8px] px-3 text-sm transition",
+                  "min-h-[44px] rounded-[8px] px-4 text-base transition",
                   mode === "cava"
                     ? "bg-[rgba(110,31,44,0.12)] font-medium text-ink"
                     : "text-ink-soft",
@@ -936,7 +939,7 @@ export default function CavaPage() {
               <button
                 type="button"
                 className={[
-                  "min-h-[36px] rounded-[8px] px-3 text-sm transition",
+                  "min-h-[44px] rounded-[8px] px-4 text-base transition",
                   mode === "stats"
                     ? "bg-[rgba(110,31,44,0.12)] font-medium text-ink"
                     : "text-ink-soft",
@@ -971,7 +974,7 @@ export default function CavaPage() {
                 <div className="absolute right-0 z-20 mt-1 min-w-[10.5rem] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.98)] p-1.5 shadow-sm backdrop-blur-sm">
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       openEncuentro();
@@ -981,7 +984,7 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       openAdd("", { step: "form" });
@@ -991,7 +994,17 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    onClick={() => {
+                      closeMoreMenu();
+                      setMode("stats");
+                    }}
+                  >
+                    {t("cava.pulse")}
+                  </button>
+                  <button
+                    type="button"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       setMode("stats");
@@ -1002,12 +1015,12 @@ export default function CavaPage() {
                       });
                     }}
                   >
-                    {t("history.tastingMemory")}
+                    {t("cava.bitacora")}
                   </button>
                   {user ? (
                     <button
                       type="button"
-                      className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                      className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                       onClick={() => {
                         closeMoreMenu();
                         openShareCava();
@@ -1018,7 +1031,7 @@ export default function CavaPage() {
                   ) : null}
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       void handleInviteFriend();
@@ -1028,7 +1041,7 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       setShowHowTo(true);
@@ -1038,7 +1051,7 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       setImportCsvOpen(true);
@@ -1048,7 +1061,7 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)] disabled:opacity-45"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)] disabled:opacity-45"
                     disabled={!ready || wines.length === 0}
                     onClick={() => {
                       closeMoreMenu();
@@ -1059,7 +1072,7 @@ export default function CavaPage() {
                   </button>
                   <button
                     type="button"
-                    className="flex w-full min-h-[40px] items-center rounded-[8px] px-3 text-left text-sm text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
                       void signOut().then(() => {
@@ -1259,7 +1272,7 @@ export default function CavaPage() {
                   <h2 className="display text-xl text-ink sm:text-2xl">
                     {activeCellar ? activeCellar.name : t("cava.cellarMap")}
                   </h2>
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-ink-soft sm:text-xs">
+                  <p className="micro-label text-ink-soft">
                     {t("cava.tapToAdd")}
                   </p>
                 </div>
@@ -1438,7 +1451,7 @@ export default function CavaPage() {
                 <h2 className="display text-xl text-ink sm:text-2xl">
                   {activeCellar ? activeCellar.name : t("cava.map")}
                 </h2>
-                <p className="text-[10px] uppercase tracking-[0.16em] text-ink-soft sm:text-xs">
+                <p className="micro-label text-ink-soft">
                   {t("cava.tapSlotsHint")}
                 </p>
               </div>
@@ -1554,42 +1567,40 @@ export default function CavaPage() {
         )}
 
         <nav className="mobile-nav" aria-label={t("cava.navLabel")}>
-          <div className="mx-auto grid max-w-lg grid-cols-4 gap-0.5">
-            {(
-              [
-                ["lista", t("cava.list"), "cava"],
-                ["mapa", t("cava.map"), "cava"],
-                ["detalle", t("cava.detail"), "cava"],
-                ["stats", t("cava.pulse"), "stats"],
-              ] as const
-            ).map(([id, label, targetMode]) => (
-              <button
-                key={id}
-                type="button"
-                className="mobile-nav-btn"
-                aria-current={
-                  targetMode === "stats"
-                    ? mode === "stats"
-                      ? "page"
-                      : undefined
-                    : mode === "cava" && mobilePanel === id
-                      ? "page"
-                      : undefined
-                }
-                onClick={() => {
-                  if (targetMode === "stats") setMode("stats");
-                  else if (wines.length === 0) {
-                    setMode("cava");
-                    setMobilePanel(id === "detalle" ? "mapa" : (id as MobilePanel));
-                  } else {
-                    setMode("cava");
-                    setMobilePanel(id as MobilePanel);
-                  }
-                }}
-              >
-                <span>{label}</span>
-              </button>
-            ))}
+          <div className="mx-auto grid max-w-lg grid-cols-3 gap-1">
+            <button
+              type="button"
+              className="mobile-nav-btn"
+              aria-current={
+                mode === "cava" && mobilePanel === "lista" ? "page" : undefined
+              }
+              onClick={() => {
+                setMode("cava");
+                setMobilePanel("lista");
+              }}
+            >
+              <span>{t("cava.list")}</span>
+            </button>
+            <button
+              type="button"
+              className="mobile-nav-btn mobile-nav-btn--primary"
+              onClick={() => openEncuentro()}
+            >
+              <span>{t("cava.navScan")}</span>
+            </button>
+            <button
+              type="button"
+              className="mobile-nav-btn"
+              aria-current={
+                mode === "cava" && mobilePanel === "mapa" ? "page" : undefined
+              }
+              onClick={() => {
+                setMode("cava");
+                setMobilePanel("mapa");
+              }}
+            >
+              <span>{t("cava.map")}</span>
+            </button>
           </div>
         </nav>
       </div>

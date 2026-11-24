@@ -8,6 +8,10 @@ import {
   isRecentlyCreatedUser,
   notifyNewSignup,
 } from "@/lib/notify-signup";
+import {
+  normalizeInviteCode,
+  PENDING_INVITE_COOKIE,
+} from "@/lib/invite";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -21,11 +25,11 @@ export async function GET(request: NextRequest) {
       ? nextRaw
       : "/cava";
 
-  const dest = `${origin}${next}`;
   const fail = `${origin}/login?error=auth`;
   const secure = origin.startsWith("https");
 
-  function withPending(response: NextResponse) {
+  function buildRedirect(path: string) {
+    const response = NextResponse.redirect(`${origin}${path}`);
     if (isRecovery) {
       response.cookies.set(
         PENDING_PASSWORD_COOKIE,
@@ -64,22 +68,75 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  async function resolveInvitePath(
+    supabase: ReturnType<typeof createAuthRouteClient>
+  ): Promise<string> {
+    if (isRecovery) return next;
+    try {
+      const raw = request.cookies.get(PENDING_INVITE_COOKIE)?.value || "";
+      const pending = normalizeInviteCode(decodeURIComponent(raw));
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return next;
+
+      const { data: status } = await supabase.rpc("my_invite_status");
+      const invited = Boolean(
+        status &&
+          typeof status === "object" &&
+          (status as { invited?: boolean }).invited
+      );
+
+      if (invited) {
+        await supabase.rpc("ensure_my_invite_code");
+        return next;
+      }
+
+      if (pending.length >= 4) {
+        const { data: redeemed } = await supabase.rpc("redeem_invite_code", {
+          p_code: pending,
+        });
+        const ok =
+          redeemed &&
+          typeof redeemed === "object" &&
+          (redeemed as { ok?: boolean }).ok;
+        if (ok) {
+          await supabase.rpc("ensure_my_invite_code");
+          return next;
+        }
+        return "/invitacion";
+      }
+
+      if (isRecentlyCreatedUser(user.created_at)) {
+        return "/invitacion";
+      }
+      return next;
+    } catch {
+      return next;
+    }
+  }
+
+  function finish(response: NextResponse, path: string) {
+    response.headers.set("Location", `${origin}${path}`);
+    response.cookies.set(PENDING_INVITE_COOKIE, "", { path: "/", maxAge: 0 });
+    return response;
+  }
+
   if (code) {
-    const response = withPending(NextResponse.redirect(dest));
+    const response = buildRedirect(next);
     const supabase = createAuthRouteClient(request, response);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       await maybeNotifyNewUser(supabase);
-      return response;
+      const path = await resolveInvitePath(supabase);
+      return finish(response, path);
     }
   }
 
   const tokenHash = searchParams.get("token_hash");
   if (tokenHash && (type === "recovery" || type === "email")) {
-    const response = withPending(
-      NextResponse.redirect(
-        type === "recovery" ? `${origin}/nueva-contrasena` : dest
-      )
+    const response = buildRedirect(
+      type === "recovery" ? "/nueva-contrasena" : next
     );
     const supabase = createAuthRouteClient(request, response);
     const { error } = await supabase.auth.verifyOtp({
@@ -88,7 +145,9 @@ export async function GET(request: NextRequest) {
     });
     if (!error) {
       await maybeNotifyNewUser(supabase);
-      return response;
+      if (type === "recovery") return response;
+      const path = await resolveInvitePath(supabase);
+      return finish(response, path);
     }
   }
 

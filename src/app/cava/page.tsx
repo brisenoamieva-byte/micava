@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CellarMap } from "@/components/CellarMap";
@@ -14,6 +15,7 @@ import { FiltersBar } from "@/components/FiltersBar";
 import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { InstallAppHint } from "@/components/InstallAppHint";
+import { InviteClubCard } from "@/components/InviteClubCard";
 import { MoveWineSheet } from "@/components/MoveWineSheet";
 import { OpenTonightStrip } from "@/components/OpenTonightStrip";
 import { ResizableDesktopPanels } from "@/components/ResizableDesktopPanels";
@@ -28,10 +30,7 @@ import { downloadWinesXlsx } from "@/lib/export-cellar";
 import { useT, useLocale } from "@/lib/i18n";
 import { uploadLabelImage } from "@/lib/label-image";
 import { uniqueWinesByIdentity } from "@/lib/analytics";
-import {
-  buildInviteFriendText,
-  shareOrCopyText,
-} from "@/lib/share-wine";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type {
   DepartAction,
   DepartExtras,
@@ -99,9 +98,10 @@ export default function CavaPage() {
     clearSyncOk,
     isOnline,
   } = useCellar();
-  const { signOut, user, configured } = useAuth();
+  const { signOut, user, configured, ready: authReady } = useAuth();
   const t = useT();
   const { locale } = useLocale();
+  const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("lista");
@@ -125,7 +125,7 @@ export default function CavaPage() {
   const [departAction, setDepartAction] = useState<DepartAction>("opened");
   const [movingWineId, setMovingWineId] = useState<string | null>(null);
   const [moveSheetWine, setMoveSheetWine] = useState<Wine | null>(null);
-  const [inviteHint, setInviteHint] = useState<string | null>(null);
+  const [inviteClubOpen, setInviteClubOpen] = useState(false);
   const [storyHintDismissed, setStoryHintDismissed] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
   const [shareCavaOpen, setShareCavaOpen] = useState(false);
@@ -172,6 +172,35 @@ export default function CavaPage() {
       /* ignore */
     }
   }, []);
+
+  /** Soft invite gate: logged-in members without invited_at go redeem a code. */
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user || !configured || !isSupabaseConfigured()) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.rpc("my_invite_status");
+        if (cancelled) return;
+        const invited = Boolean(
+          data &&
+            typeof data === "object" &&
+            (data as { invited?: boolean }).invited
+        );
+        if (!invited) {
+          router.replace("/invitacion");
+          return;
+        }
+        void supabase.rpc("ensure_my_invite_code");
+      } catch {
+        /* RPC missing until migration — don’t lock users out */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, configured, router]);
 
   useEffect(() => {
     if (!ready || mode !== "stats") return;
@@ -588,17 +617,8 @@ export default function CavaPage() {
     setDepartAction(action);
   }
 
-  async function handleInviteFriend() {
-    const result = await shareOrCopyText(
-      buildInviteFriendText(),
-      t("cava.inviteShareTitle")
-    );
-    if (result === "copied") {
-      setInviteHint(t("common.copied"));
-      window.setTimeout(() => setInviteHint(null), 2000);
-    } else if (result === "shared") {
-      setInviteHint(null);
-    }
+  function handleInviteFriend() {
+    setInviteClubOpen(true);
   }
 
   const detailProps = {
@@ -610,7 +630,7 @@ export default function CavaPage() {
     onRemove: (w: Wine) => handleDepart(w, "removed"),
     onOpened: (w: Wine) => openDepart(w, "opened"),
     onInviteFriend: () => {
-      void handleInviteFriend();
+      handleInviteFriend();
     },
     onSaveKimiResearch: (w: Wine, research: Parameters<typeof saveKimiResearch>[1]) =>
       saveKimiResearch(w.id, research),
@@ -1014,10 +1034,10 @@ export default function CavaPage() {
                     className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
                     onClick={() => {
                       closeMoreMenu();
-                      void handleInviteFriend();
+                      handleInviteFriend();
                     }}
                   >
-                    {inviteHint ?? t("cava.invite")}
+                    {t("cava.invite")}
                   </button>
                   <button
                     type="button"
@@ -1757,6 +1777,11 @@ export default function CavaPage() {
           onConfirm={handleMoveSheetConfirm}
         />
       ) : null}
+
+      <InviteClubCard
+        open={inviteClubOpen}
+        onClose={() => setInviteClubOpen(false)}
+      />
     </main>
   );
 }

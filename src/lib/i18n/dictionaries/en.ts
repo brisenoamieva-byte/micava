@@ -42,7 +42,7 @@ export const en = {
   meta: {
     title: "Cavatale — Your cellar, with stories",
     description:
-      "Scan the label, ask for the story right away, and map your cellar. Free in beta.",
+      "Scan the label, ask for the story right away, and map your cellar. Invite-only, free in beta.",
   },
   landing: {
     myCellar: "My cellar",
@@ -67,10 +67,10 @@ export const en = {
     step3Title: "Map",
     step3Body:
       "When you want, pick unit and slot — or “below”. Always know where each bottle is.",
-    startFree: "Start free",
-    betaNote: "Open beta — built for collectors.",
+    startFree: "I have an invite",
+    betaNote: "Invite-only club — built for collectors.",
     clarityNote:
-      "Use it in the browser or install it on your phone. Free in beta — we’re not charging yet.",
+      "Enter with a friend’s code. Use it in the browser or install it on your phone. Free in beta.",
     footerContact: "Contact",
     footerTerms: "Terms",
     footerPrivacy: "Privacy",
@@ -89,7 +89,7 @@ export const en = {
     loginTitle: "Sign in",
     loginSubtitle: "Your cellar is waiting.",
     registerTitle: "Create my cellar",
-    registerSubtitle: "Start saving bottles and stories.",
+    registerSubtitle: "You need an invite code to join the club.",
     recoverTitle: "Reset password",
     recoverSubtitle: "We’ll email you a link to choose a new one.",
     newPasswordTitle: "New password",
@@ -152,6 +152,32 @@ export const en = {
     hello: "Hi",
     helloName: "Hi, {name}",
     editName: "Edit name",
+  },
+  invite: {
+    clubLabel: "Cavatale club",
+    clubTitle: "Invite someone",
+    clubLead:
+      "Your code opens 3 seats. Share it on WhatsApp with whoever you want at the table.",
+    yourCode: "Your code",
+    remaining: "{count} seats left",
+    shareWhatsapp: "Send on WhatsApp",
+    copyCode: "Copy code",
+    codeCopied: "Code copied",
+    registerHint:
+      "Cavatale is invite-only. Paste the code a friend (or the founder) gave you.",
+    codeLabel: "Invite code",
+    codePlaceholder: "ABCDEF",
+    gateTitle: "A code to get in",
+    gateLead:
+      "You already have an account. Enter the code from whoever invited you to open your cellar.",
+    redeemCta: "Join the club",
+    redeeming: "Checking…",
+    redeemFailed: "Couldn’t redeem the code",
+    loadFailed: "Couldn’t load your code",
+    errorInvalid: "That code isn’t valid.",
+    errorExhausted: "That code has no seats left.",
+    errorAuth: "Sign in to redeem the code.",
+    errorNotInvited: "You’re not in the club yet. Ask whoever invited you for a code.",
   },
   cava: {
     title: "Cellar",

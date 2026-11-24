@@ -82,7 +82,7 @@ export default function HomePage() {
                   href={loggedIn ? "/cava" : "/registro"}
                   className="btn btn-primary min-h-[48px] w-full text-base sm:w-auto"
                 >
-                  {loggedIn ? t("landing.openMyCellar") : t("landing.createMyCellar")}
+                  {loggedIn ? t("landing.openMyCellar") : t("landing.startFree")}
                 </Link>
                 {!loggedIn ? (
                   <Link

@@ -4,20 +4,25 @@ import { formatPrice, formatCavataleRating } from "@/lib/wines";
 export const CAVATALE_URL = "https://cavatale.com";
 export const CAVATALE_REGISTRO_URL = `${CAVATALE_URL}/registro`;
 
-/** Invite a relative/friend with a plain explanation of what Cavatale does. */
-export function buildInviteFriendText(): string {
-  return [
-    "Te invito a Cavatale — es gratis.",
+/** Invite a relative/friend — include personal club code when available. */
+export function buildInviteFriendText(inviteCode?: string | null): string {
+  const code = inviteCode?.trim().toUpperCase();
+  const lines = [
+    "Te invito a Cavatale — es gratis, solo por invitación.",
     "",
     "Es muy fácil:",
     "1) Sacas foto a la etiqueta.",
     "2) Te cuenta la historia del vino para la mesa.",
     "3) Si quieres, la acomodas en el mapa de tu cava.",
     "",
-    "Ideal para compartir por WhatsApp cuando descorchas.",
-    "",
-    `Crea tu cava aquí (1 minuto): ${CAVATALE_REGISTRO_URL}`,
-  ].join("\n");
+  ];
+  if (code) {
+    lines.push(`Tu código de invitación: ${code}`);
+    lines.push(`Entra aquí y pégalo al crear tu cava: ${CAVATALE_REGISTRO_URL}`);
+  } else {
+    lines.push(`Crea tu cava aquí: ${CAVATALE_REGISTRO_URL}`);
+  }
+  return lines.join("\n");
 }
 
 export type ShareDiscovery = {

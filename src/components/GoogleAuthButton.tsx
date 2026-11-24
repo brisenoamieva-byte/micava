@@ -7,9 +7,17 @@ import { createClient } from "@/lib/supabase/client";
 type Props = {
   next?: string;
   label?: string;
+  /** Required on register — invite code field value. */
+  inviteCode?: string;
+  /** Validate invite (and store cookie) before redirecting to Google. */
+  onBeforeOAuth?: () => Promise<boolean>;
 };
 
-export function GoogleAuthButton({ next = "/cava", label }: Props) {
+export function GoogleAuthButton({
+  next = "/cava",
+  label,
+  onBeforeOAuth,
+}: Props) {
   const t = useT();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +38,13 @@ export function GoogleAuthButton({ next = "/cava", label }: Props) {
     setError(null);
     setLoading(true);
     try {
+      if (onBeforeOAuth) {
+        const ok = await onBeforeOAuth();
+        if (!ok) {
+          setLoading(false);
+          return;
+        }
+      }
       const supabase = createClient();
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
       const { error: err } = await supabase.auth.signInWithOAuth({

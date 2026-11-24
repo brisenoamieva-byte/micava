@@ -6,13 +6,24 @@ import { useRouter } from "next/navigation";
 import { PasswordInput } from "@/components/PasswordInput";
 import { AuthDivider, GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import {
+  inviteErrorMessage,
+  normalizeInviteCode,
+  PENDING_INVITE_COOKIE,
+} from "@/lib/invite";
 import { useT } from "@/lib/i18n";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+
+function storePendingInvite(code: string) {
+  const secure = window.location.protocol === "https:";
+  document.cookie = `${PENDING_INVITE_COOKIE}=${encodeURIComponent(code)}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
 
 export function RegisterForm() {
   const t = useT();
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [bottlePledge, setBottlePledge] = useState(true);
@@ -26,12 +37,45 @@ export function RegisterForm() {
     );
   }
 
+  async function validateInvite(raw: string): Promise<string | null> {
+    const normalized = normalizeInviteCode(raw);
+    if (normalized.length < 4) {
+      setError(t("invite.errorInvalid"));
+      return null;
+    }
+    const supabase = createClient();
+    const { data, error: err } = await supabase.rpc("validate_invite_code", {
+      p_code: normalized,
+    });
+    if (err) {
+      setError(err.message);
+      return null;
+    }
+    const payload = data as { ok?: boolean; error?: string };
+    if (!payload?.ok) {
+      setError(inviteErrorMessage(payload?.error, t));
+      return null;
+    }
+    return normalized;
+  }
+
+  async function redeemAndEnsure(code: string) {
+    const supabase = createClient();
+    await supabase.rpc("redeem_invite_code", { p_code: code });
+    await supabase.rpc("ensure_my_invite_code");
+    document.cookie = `${PENDING_INVITE_COOKIE}=; path=/; max-age=0`;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setInfo(null);
     setLoading(true);
     try {
+      const normalized = await validateInvite(inviteCode);
+      if (!normalized) return;
+
+      storePendingInvite(normalized);
       const supabase = createClient();
       const { data, error: err } = await supabase.auth.signUp({
         email: email.trim(),
@@ -40,6 +84,7 @@ export function RegisterForm() {
           data: {
             display_name: displayName.trim() || undefined,
             bottle_pledge: bottlePledge,
+            invite_code: normalized,
           },
           emailRedirectTo:
             typeof window !== "undefined"
@@ -51,9 +96,8 @@ export function RegisterForm() {
         setError(err.message);
         return;
       }
-      // Notify only with a session (route requires auth). Pending email
-      // confirm is covered by /auth/callback after the user verifies.
       if (data.session) {
+        await redeemAndEnsure(normalized);
         void fetch("/api/notify-signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -79,7 +123,27 @@ export function RegisterForm() {
       <div className="flex justify-end">
         <LanguageSwitcher compact />
       </div>
+      <p className="rounded-[10px] border border-[rgba(110,31,44,0.18)] bg-[rgba(110,31,44,0.05)] px-3 py-2.5 text-sm leading-relaxed text-ink-soft">
+        {t("invite.registerHint")}
+      </p>
       <form onSubmit={onSubmit} className="space-y-4">
+        <label className="block">
+          <span className="micro-label mb-1 block text-ink-soft">
+            {t("invite.codeLabel")} *
+          </span>
+          <input
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+            placeholder={t("invite.codePlaceholder")}
+            className="w-full min-h-[52px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 text-center text-xl tracking-[0.18em] outline-none focus:border-[rgba(122,36,48,0.45)]"
+          />
+        </label>
         <label className="block">
           <span className="micro-label mb-1 block text-ink-soft">
             {t("auth.displayName")}
@@ -89,7 +153,7 @@ export function RegisterForm() {
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={t("auth.displayNamePlaceholder")}
-            className="w-full min-h-[44px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 outline-none focus:border-[rgba(122,36,48,0.45)]"
+            className="w-full min-h-[48px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 outline-none focus:border-[rgba(122,36,48,0.45)]"
           />
         </label>
         <label className="block">
@@ -102,7 +166,7 @@ export function RegisterForm() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-[44px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 outline-none focus:border-[rgba(122,36,48,0.45)]"
+            className="w-full min-h-[48px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 outline-none focus:border-[rgba(122,36,48,0.45)]"
           />
         </label>
         <PasswordInput
@@ -130,13 +194,23 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={loading}
-          className="btn btn-primary min-h-[48px] w-full"
+          className="btn btn-primary min-h-[52px] w-full text-base"
         >
           {loading ? t("auth.creating") : t("auth.createMyCellar")}
         </button>
       </form>
       <AuthDivider />
-      <GoogleAuthButton next="/cava" />
+      <GoogleAuthButton
+        next="/cava"
+        inviteCode={inviteCode}
+        onBeforeOAuth={async () => {
+          setError(null);
+          const normalized = await validateInvite(inviteCode);
+          if (!normalized) return false;
+          storePendingInvite(normalized);
+          return true;
+        }}
+      />
       <p className="text-center text-sm text-ink-soft">
         {t("auth.haveAccount")}{" "}
         <Link href="/login" className="text-ink underline-offset-2 hover:underline">

@@ -32,7 +32,7 @@ export const es = {
   meta: {
     title: "Cavatale — Tu cava, con historias",
     description:
-      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Gratis en beta.",
+      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Por invitación, gratis en beta.",
   },
   landing: {
     myCellar: "Mi cava",
@@ -57,10 +57,10 @@ export const es = {
     step3Title: "Mapa",
     step3Body:
       "Cuando quieras, elige mueble y hueco — o “abajo”. Sabes dónde está cada botella.",
-    startFree: "Empezar gratis",
-    betaNote: "Beta abierta — hecha para coleccionistas.",
+    startFree: "Tengo invitación",
+    betaNote: "Club por invitación — hecha para coleccionistas.",
     clarityNote:
-      "Se usa en el navegador o se instala en el teléfono. Gratis en beta — aún no cobramos.",
+      "Entrada con código de un amigo. Se usa en el navegador o se instala en el teléfono. Gratis en beta.",
     footerContact: "Contacto",
     footerTerms: "Condiciones",
     footerPrivacy: "Privacidad",
@@ -79,7 +79,7 @@ export const es = {
     loginTitle: "Entrar",
     loginSubtitle: "Tu cava te espera.",
     registerTitle: "Crear mi cava",
-    registerSubtitle: "Empieza a guardar botellas e historias.",
+    registerSubtitle: "Necesitas un código de invitación para entrar al club.",
     recoverTitle: "Recuperar contraseña",
     recoverSubtitle: "Te enviamos un enlace para elegir una nueva.",
     newPasswordTitle: "Nueva contraseña",
@@ -141,6 +141,32 @@ export const es = {
     hello: "Hola",
     helloName: "Hola, {name}",
     editName: "Editar nombre",
+  },
+  invite: {
+    clubLabel: "Club Cavatale",
+    clubTitle: "Invita a alguien",
+    clubLead:
+      "Tu código abre 3 plazas. Compártelo por WhatsApp con quien quieras en la mesa.",
+    yourCode: "Tu código",
+    remaining: "{count} plazas libres",
+    shareWhatsapp: "Enviar por WhatsApp",
+    copyCode: "Copiar código",
+    codeCopied: "Código copiado",
+    registerHint:
+      "Cavatale es por invitación. Pega el código que te dio un amigo (o el fundador).",
+    codeLabel: "Código de invitación",
+    codePlaceholder: "ABCDEF",
+    gateTitle: "Un código para entrar",
+    gateLead:
+      "Ya tienes cuenta. Introduce el código de quien te invitó para abrir tu cava.",
+    redeemCta: "Entrar al club",
+    redeeming: "Comprobando…",
+    redeemFailed: "No se pudo canjear el código",
+    loadFailed: "No se pudo cargar tu código",
+    errorInvalid: "Ese código no es válido.",
+    errorExhausted: "Ese código ya no tiene plazas.",
+    errorAuth: "Entra a tu cuenta para canjear el código.",
+    errorNotInvited: "Aún no estás en el club. Pide un código a quien te invitó.",
   },
   cava: {
     title: "Cava",

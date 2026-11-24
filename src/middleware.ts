@@ -11,6 +11,7 @@ export const config = {
     "/cava/:path*",
     "/login",
     "/registro",
+    "/invitacion",
     "/recuperar",
     "/nueva-contrasena",
     "/auth/callback",

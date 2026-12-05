@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  /* Light table, not parchment. Flat so a phone screen stays readable. */
-  --bg: #f6f3ee;
-  --bg-deep: #ebe6de;
-  --surface: #fffcf9;
-  --surface-solid: #fffcf9;
-  --ink: #1c1917;
-  --ink-soft: #3f3834;
-  --line: rgba(28, 25, 23, 0.12);
-  --wine: #c4452d;
-  --wine-deep: #8f2d1c;
-  --wine-soft: #e08a72;
-  --leaf: #2f6b4f;
-  --oak: #a16207;
-  --spark: #e8a54b;
-  --spark-deep: #b45309;
-  --spark-soft: rgba(232, 165, 75, 0.22);
-  --glow: rgba(196, 69, 45, 0.18);
+  /* From the bottle mark: #7A1929 on #F4EFE6. Moss is only “listo para beber”. */
+  --bg: #f4efe6;
+  --bg-deep: #e7e0d4;
+  --surface: #fffcfa;
+  --surface-solid: #fffcfa;
+  --ink: #1c1416;
+  --ink-soft: #3d3034;
+  --line: rgba(28, 20, 22, 0.12);
+  --wine: #7a1929;
+  --wine-deep: #541220;
+  --wine-soft: #a85a68;
+  --leaf: #2c5a45;
+  --oak: #8c6239;
+  --spark: #c4a574;
+  --spark-deep: #8c6239;
+  --spark-soft: rgba(196, 165, 116, 0.28);
+  --glow: rgba(122, 25, 41, 0.16);
   --shadow: 0 12px 32px rgba(28, 22, 18, 0.08);
   --radius: 18px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -145,7 +145,7 @@ body {
 }
 
 ::selection {
-  background: rgba(106, 26, 40, 0.28);
+  background: rgba(122, 25, 41, 0.28);
   color: var(--ink);
 }
 
@@ -543,7 +543,7 @@ select {
   position: absolute;
   inset: 12% 18% 18% 28%;
   border-radius: 40% 40% 8% 8% / 12% 12% 55% 55%;
-  background: linear-gradient(180deg, rgba(224, 138, 114, 0.35), rgba(143, 45, 28, 0.72));
+  background: linear-gradient(180deg, rgba(168, 90, 104, 0.35), rgba(84, 18, 32, 0.72));
   transform: rotate(-8deg);
   filter: blur(0.2px);
 }
@@ -552,7 +552,7 @@ select {
   inset: 18% 8% 22% 48%;
   transform: rotate(10deg);
   opacity: 0.8;
-  background: linear-gradient(180deg, rgba(47, 107, 79, 0.25), rgba(196, 69, 45, 0.5));
+  background: linear-gradient(180deg, rgba(44, 90, 69, 0.25), rgba(122, 25, 41, 0.5));
 }
 
 .mobile-nav {

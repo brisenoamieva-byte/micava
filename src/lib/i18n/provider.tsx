@@ -33,8 +33,30 @@ function isLocale(value: string | null | undefined): value is Locale {
   return value === "es" || value === "en";
 }
 
+/** `?lang=en` on a shared link wins over a saved choice, then drops off the URL. */
+function consumeLocaleParam(): Locale | null {
+  const params = new URLSearchParams(window.location.search);
+  const raw = (params.get("lang") ?? params.get("locale") ?? "")
+    .trim()
+    .toLowerCase();
+  let next: Locale | null = null;
+  if (raw === "en" || raw.startsWith("en-")) next = "en";
+  else if (raw === "es" || raw.startsWith("es-")) next = "es";
+  if (!next) return null;
+  params.delete("lang");
+  params.delete("locale");
+  const qs = params.toString();
+  const path =
+    window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+  window.history.replaceState(null, "", path);
+  persistLocale(next);
+  return next;
+}
+
 function readStoredLocale(): Locale {
   if (typeof window === "undefined") return DEFAULT_LOCALE;
+  const fromUrl = consumeLocaleParam();
+  if (fromUrl) return fromUrl;
   try {
     const fromStorage = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (isLocale(fromStorage)) return fromStorage;

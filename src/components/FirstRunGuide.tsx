@@ -3,8 +3,8 @@
 import { useT } from "@/lib/i18n";
 
 type FirstRunGuideProps = {
-  /** Full empty-cava welcome, compact reminder, or one-shot next step after first bottle. */
-  variant?: "welcome" | "compact" | "story-next";
+  /** Full empty-cava welcome, compact reminder, how-to, or one-shot next step. */
+  variant?: "welcome" | "compact" | "story-next" | "howto";
   onScan: () => void;
   /** Optional: open the form without going through scan chooser. */
   onManual?: () => void;
@@ -56,6 +56,42 @@ export function FirstRunGuide({
             ) : null}
           </div>
         </div>
+      </section>
+    );
+  }
+
+  if (variant === "howto") {
+    const steps = [
+      { title: t("guide.howScanTitle"), body: t("guide.howScanBody") },
+      { title: t("guide.howMapTitle"), body: t("guide.howMapBody") },
+      { title: t("guide.howListTitle"), body: t("guide.howListBody") },
+      { title: t("guide.howSummaryTitle"), body: t("guide.howSummaryBody") },
+      { title: t("guide.howTableTitle"), body: t("guide.howTableBody") },
+      { title: t("guide.howMoreTitle"), body: t("guide.howMoreBody") },
+    ];
+    return (
+      <section>
+        <h2 className="display text-[1.85rem] leading-tight text-ink sm:text-3xl">
+          {t("guide.howTitle")}
+        </h2>
+        <p className="mt-2 text-base leading-relaxed text-ink-soft">
+          {t("guide.howLead")}
+        </p>
+        <ol className="mt-5 space-y-4">
+          {steps.map((step, i) => (
+            <li key={step.title} className="flex gap-3">
+              <span className="display w-7 shrink-0 text-xl leading-none text-[var(--wine)]">
+                {i + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-ink">{step.title}</p>
+                <p className="mt-0.5 text-base leading-relaxed text-ink-soft">
+                  {step.body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
     );
   }

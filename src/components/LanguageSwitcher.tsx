@@ -17,9 +17,19 @@ export function LanguageSwitcher({
     setLocale(next);
   }
 
+  const callerSetsDisplay = /(?:^|\s)(?:[\w-]+:)*(?:hidden|inline-flex|flex)(?:\s|$)/.test(
+    className
+  );
+
   return (
     <div
-      className={`inline-flex items-center rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] p-0.5 ${className}`}
+      className={[
+        callerSetsDisplay ? "" : "inline-flex",
+        "items-center rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] p-0.5",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       role="group"
       aria-label={t("common.language")}
     >

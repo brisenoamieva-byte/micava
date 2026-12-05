@@ -154,6 +154,17 @@ export default function CavaPage() {
     if (moreMenuRef.current) moreMenuRef.current.open = false;
   }
 
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const menu = moreMenuRef.current;
+      if (!menu?.open) return;
+      if (event.target instanceof Node && menu.contains(event.target)) return;
+      menu.open = false;
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
   async function handleVaciarCava() {
     if (clearing) return;
     if (!confirm(t("cava.clearConfirm"))) {
@@ -446,15 +457,6 @@ export default function CavaPage() {
     setFormLabelImage(opts?.labelImageDataUrl ?? null);
     setFormOpen(true);
     setMode("cava");
-  }
-
-  function goToOpenTonight() {
-    setMode("stats");
-    window.requestAnimationFrame(() => {
-      document
-        .getElementById("open-tonight")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
   }
 
   function openEncuentro(prefill: WineDraft | null = null) {
@@ -902,13 +904,10 @@ export default function CavaPage() {
           />
           <div className="panel-focus relative z-10 max-h-[min(88dvh,720px)] w-full max-w-lg overflow-y-auto p-5 sm:p-6">
             <FirstRunGuide
+              variant="howto"
               onScan={() => {
                 setShowHowTo(false);
                 openEncuentro();
-              }}
-              onManual={() => {
-                setShowHowTo(false);
-                openAdd("", { step: "form" });
               }}
               onDismiss={() => setShowHowTo(false)}
             />
@@ -1019,42 +1018,25 @@ export default function CavaPage() {
               </>
             ) : null}
             <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
+              <button
+                type="button"
+                className={[
+                  "btn min-h-[40px] px-3.5 text-sm xl:hidden",
+                  mode === "stats" ? "btn-primary" : "btn-ghost",
+                ].join(" ")}
+                onClick={() => {
+                  closeMoreMenu();
+                  setMode("stats");
+                }}
+              >
+                {t("cava.pulse")}
+              </button>
               <LanguageSwitcher compact />
               <details ref={moreMenuRef} className="relative">
                 <summary className="flex min-h-[40px] cursor-pointer list-none items-center px-1 text-sm underline-offset-2 hover:text-ink hover:underline [&::-webkit-details-marker]:hidden">
                   {t("common.more")}
                 </summary>
                 <div className="absolute right-0 z-20 mt-1 min-w-[10.5rem] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.98)] p-1.5 shadow-sm backdrop-blur-sm">
-                  <button
-                    type="button"
-                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
-                    onClick={() => {
-                      closeMoreMenu();
-                      openEncuentro();
-                    }}
-                  >
-                    {t("cava.scanBottle")}
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
-                    onClick={() => {
-                      closeMoreMenu();
-                      openAdd("", { step: "form" });
-                    }}
-                  >
-                    + {t("cava.add")}
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
-                    onClick={() => {
-                      closeMoreMenu();
-                      setMode("stats");
-                    }}
-                  >
-                    {t("cava.pulse")}
-                  </button>
                   {user ? (
                     <button
                       type="button"
@@ -1259,8 +1241,6 @@ export default function CavaPage() {
               cellars={cellars}
               history={history}
               onSelectWine={(w) => selectWine(w, true, "lista")}
-              onLocateWine={(w) => locateWineOnMap(w)}
-              onOpenedWine={(w) => openDepart(w, "opened")}
               onSetVintage={(w, vintage) => {
                 updateWine(w.id, { ...wineToDraft(w), vintage });
               }}
@@ -1526,7 +1506,6 @@ export default function CavaPage() {
                 onSelectWine={(w) => selectWine(w, true, "lista")}
                 onLocateWine={(w) => locateWineOnMap(w)}
                 onOpenedWine={(w) => openDepart(w, "opened")}
-                onOpenTonight={goToOpenTonight}
               />
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 className="display text-xl text-ink sm:text-2xl">

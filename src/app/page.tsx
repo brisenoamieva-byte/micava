@@ -43,10 +43,12 @@ export default function HomePage() {
   return (
     <main className="grain relative min-h-screen min-h-[100dvh]">
       <div className="relative z-10 mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-5 pb-10 pt-[max(2rem,env(safe-area-inset-top))] sm:px-6 md:px-10">
-        <header className="fade-up flex items-center justify-between gap-4">
-          <BrandMark size="md" />
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher compact className="hidden sm:inline-flex" />
+        <header className="fade-up flex min-w-0 items-center justify-between gap-3">
+          <BrandMark size="md" className="min-w-0" />
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="max-sm:hidden">
+              <LanguageSwitcher compact />
+            </div>
             {ready && loggedIn ? (
               <Link href="/cava" className="btn btn-ghost min-h-[44px] px-4 text-sm">
                 {t("landing.myCellar")}
@@ -56,12 +58,14 @@ export default function HomePage() {
                 <Link href="/login" className="btn btn-ghost min-h-[44px] px-4 text-sm">
                   {t("landing.enter")}
                 </Link>
-                <Link
-                  href="/registro"
-                  className="btn btn-primary min-h-[44px] px-4 text-sm"
-                >
-                  {t("landing.createCellar")}
-                </Link>
+                <div className="max-sm:hidden">
+                  <Link
+                    href="/registro"
+                    className="btn btn-primary min-h-[44px] px-4 text-sm"
+                  >
+                    {t("landing.createCellar")}
+                  </Link>
+                </div>
               </>
             )}
           </div>
@@ -172,7 +176,9 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
           <BrandWordmark size="sm" />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <LanguageSwitcher compact className="sm:hidden" />
+            <div className="sm:hidden">
+              <LanguageSwitcher compact />
+            </div>
             <a
               href={`mailto:${CONTACT_EMAIL}`}
               className="underline-offset-2 hover:text-ink hover:underline"

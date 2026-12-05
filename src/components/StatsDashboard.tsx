@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { CellarLogEntry, CellarUnit, Wine } from "@/lib/types";
 import { CountryFlag } from "@/components/CountryFlag";
-import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
 import { DrinkWindowNotifyOptIn } from "@/components/DrinkWindowNotifyOptIn";
 import { buildInsights, qualityScore, uniqueWinesByIdentity } from "@/lib/analytics";
 import {
@@ -14,8 +13,6 @@ import {
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
 import {
   cellarValueSnapshot,
-  formatOpenTonightWhy,
-  rankOpenTonight,
   winesNeedingPriceRefresh,
 } from "@/lib/open-tonight";
 import {
@@ -40,10 +37,6 @@ type Props = {
   cellars?: CellarUnit[];
   history?: CellarLogEntry[];
   onSelectWine?: (wine: Wine) => void;
-  /** Jump to map focused on this bottle. */
-  onLocateWine?: (wine: Wine) => void;
-  /** Start tasting memory / remove from cellar (Abrir hoy). */
-  onOpenedWine?: (wine: Wine) => void;
   /** Quick-set vintage without opening the full edit form. */
   onSetVintage?: (wine: Wine, vintage: number) => void;
   /** Refresh reference prices for up to N stale bottles (AI). */
@@ -65,8 +58,6 @@ export function StatsDashboard({
   cellars = [],
   history = [],
   onSelectWine,
-  onLocateWine,
-  onOpenedWine,
   onSetVintage,
   onRefreshPrices,
   onRefreshMarket,
@@ -76,10 +67,6 @@ export function StatsDashboard({
   const insights = useMemo(
     () => buildInsights(wines, cellars, history),
     [wines, cellars, history]
-  );
-  const openTonight = useMemo(
-    () => rankOpenTonight(wines, 1, "week"),
-    [wines]
   );
   const missingVintage = useMemo(() => {
     return uniqueWinesByIdentity(wines).filter((w) => w.vintage == null);
@@ -280,127 +267,6 @@ export function StatsDashboard({
           </div>
         ) : null}
       </div>
-
-      <section id="open-tonight" className="space-y-3">
-        {openTonight.length > 0 ? (
-          (() => {
-            const top = openTonight[0];
-            const w = top.wine;
-            const pairing = w.kimiPairings?.[0];
-            const why = formatOpenTonightWhy(top, t);
-            return (
-              <div className="panel-focus relative w-full overflow-hidden px-4 py-5 sm:px-6 sm:py-6">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(110,31,44,0.1)_0%,transparent_45%,rgba(184,129,74,0.06)_100%)]"
-                />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[var(--wine)]"
-                />
-                <p className="relative micro-label text-[var(--wine)]">
-                  {t("stats.openTonight")}
-                </p>
-                <div className="relative mt-4 flex flex-wrap items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="display text-3xl leading-none text-ink sm:text-4xl">
-                        {w.name}
-                      </h3>
-                      <DrinkWindowBadge wine={w} size="md" />
-                    </div>
-                    <p className="mt-2 text-base text-ink-soft">
-                      {w.winery || t("stats.noWinery")}
-                      {w.vintage != null ? ` · ${w.vintage}` : ""}
-                      {w.slot ? ` · ${w.slot}` : ""}
-                    </p>
-                    {why ? (
-                      <p className="mt-2 text-base font-medium leading-snug text-[var(--wine-deep)]">
-                        {why}
-                      </p>
-                    ) : t("stats.openTonightHeroLead") ? (
-                      <p className="mt-2 text-sm text-ink-soft">
-                        {t("stats.openTonightHeroLead")}
-                      </p>
-                    ) : null}
-                    {pairing ? (
-                      <p className="mt-3 text-base leading-snug text-ink">
-                        {t("stats.openTonightPairing", { dish: pairing })}
-                      </p>
-                    ) : w.kimiTalkHook ? (
-                      <p className="mt-3 text-base leading-snug text-ink line-clamp-2">
-                        {w.kimiTalkHook}
-                      </p>
-                    ) : null}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {onOpenedWine ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary min-h-[48px] px-4 text-base"
-                          onClick={() => onOpenedWine(w)}
-                        >
-                          {t("wine.opened")}
-                        </button>
-                      ) : null}
-                      {onLocateWine ? (
-                        <button
-                          type="button"
-                          className="btn btn-ghost min-h-[48px] border border-[var(--line)] px-4 text-base"
-                          onClick={() => onLocateWine(w)}
-                        >
-                          {t("cava.takeToMap")}
-                        </button>
-                      ) : null}
-                      {onSelectWine ? (
-                        <button
-                          type="button"
-                          className="btn btn-ghost min-h-[48px] border border-[var(--line)] px-4 text-base"
-                          onClick={() => onSelectWine(w)}
-                        >
-                          {t("stats.openTonightCta")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {w.cavataleRating != null ? (
-                      <p className="display text-5xl leading-none text-ink sm:text-6xl">
-                        {formatCavataleRating(w.cavataleRating)}
-                      </p>
-                    ) : (
-                      <p className="text-base text-ink-soft">
-                        {t("stats.openTonightNoScore")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })()
-        ) : (
-          <div className="panel-quiet px-4 py-4 sm:px-5">
-            <p className="micro-label text-[var(--wine)]">
-              {t("stats.openTonight")}
-            </p>
-            <p className="mt-2 text-sm text-ink-soft">
-              {missingVintage.length > 0
-                ? t("stats.openTonightEmptyMissing", {
-                    count: missingVintage.length,
-                  })
-                : t("stats.openTonightEmpty")}
-            </p>
-            {missingVintage[0] && onSelectWine && !onSetVintage ? (
-              <button
-                type="button"
-                className="btn btn-ghost mt-3 min-h-[40px] border border-[var(--line)] px-3 text-sm"
-                onClick={() => onSelectWine(missingVintage[0]!)}
-              >
-                {t("stats.openTonightFixVintage")}
-              </button>
-            ) : null}
-          </div>
-        )}
-      </section>
 
       {missingVintage.length > 0 && onSetVintage ? (
         <MissingVintagePanel

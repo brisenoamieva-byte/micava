@@ -1,9 +1,6 @@
 /**
- * Cavatale Plus — freemium design (measurement first, no paywall yet).
- *
- * Free tier keeps inventory, map, scan, and a monthly story budget.
- * Plus unlocks unlimited stories, Abrir hoy insights, drink windows depth,
- * cellar valuation refresh, and advanced bitácora later.
+ * Cavatale is a free club. Do not add a paywall.
+ * The monthly story count is only a usage signal. It must not block anyone.
  */
 
 export const CAVATALE_PLUS = {
@@ -12,9 +9,6 @@ export const CAVATALE_PLUS = {
   freeStoriesPerMonth: 3,
   /** Soft free quota for price verify batch refreshes per month. */
   freePriceRefreshPerMonth: 5,
-  /** Planned annual price (MXN) — display only until billing ships. */
-  plannedPriceMxnYear: 599,
-  plannedPriceUsdYear: 29,
   plusIncludes: [
     "storiesUnlimited",
     "openTonight",

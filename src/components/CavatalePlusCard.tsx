@@ -13,9 +13,7 @@ type UsagePayload = {
   calls?: number;
 };
 
-/**
- * Measurement + Plus design card (no paywall). Shows free story quota vs plan.
- */
+/** Free-club note. The story count is a signal. It never blocks or bills. */
 export function CavatalePlusCard() {
   const t = useT();
   const [used, setUsed] = useState<number | null>(null);
@@ -82,12 +80,7 @@ export function CavatalePlusCard() {
         <li>· {t("plus.include.drinkWindows")}</li>
         <li>· {t("plus.include.valueRefresh")}</li>
       </ul>
-      <p className="mt-3 text-xs text-ink-soft">
-        {t("plus.pricingHint", {
-          mxn: CAVATALE_PLUS.plannedPriceMxnYear,
-          usd: CAVATALE_PLUS.plannedPriceUsdYear,
-        })}
-      </p>
+      <p className="mt-3 text-xs text-ink-soft">{t("plus.pricingHint")}</p>
     </section>
   );
 }

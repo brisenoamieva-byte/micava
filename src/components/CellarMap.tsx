@@ -51,6 +51,8 @@ type Props = {
   onPickForMove?: (wine: Wine) => void;
   onCancelMove?: () => void;
   onPlaceAt?: (slot: string) => void;
+  /** Phone dock already has Mover. Hide the small toolbar copy. */
+  hideInlineMove?: boolean;
 };
 
 const DRAG_MIME = "application/x-micava-wine";
@@ -343,6 +345,7 @@ export function CellarMap({
   onPickForMove,
   onCancelMove,
   onPlaceAt,
+  hideInlineMove = false,
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
@@ -800,7 +803,7 @@ export function CellarMap({
                 {t("map.sendBelowOut")}
               </button>
             ) : null}
-            {!pickMode && selectedWine && onPickForMove ? (
+            {!hideInlineMove && !pickMode && selectedWine && onPickForMove ? (
               <button
                 type="button"
                 className="btn btn-ghost min-h-[44px] px-3 text-xs"

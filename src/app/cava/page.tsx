@@ -308,6 +308,7 @@ export default function CavaPage() {
     setMobilePanel("mapa");
     setDetailReturn("mapa");
     setSelectedId(wine.id);
+    setMapPickId(wine.id);
     if (wine.cellarId) setActiveCellarId(wine.cellarId);
     setFilters((prev) => ({
       ...prev,
@@ -1470,20 +1471,12 @@ export default function CavaPage() {
 
         <div className="mobile-only mt-5 shrink-0">
           {mobilePanel === "mapa" && (
-            <section className="panel-focus p-3 sm:p-4">
-              {mapPick && !movingWineId ? (
-                <SelectedBottleBar
-                  wine={mapPick}
-                  cellars={cellars}
-                  onOpened={() => openDepart(mapPick, "opened")}
-                  onRemove={() => openDepart(mapPick, "removed")}
-                  onView={() => selectWine(mapPick, true, "mapa")}
-                  onMove={() => {
-                    setMovingWineId(mapPick.id);
-                    setSelectedId(mapPick.id);
-                  }}
-                />
-              ) : null}
+            <section
+              className={[
+                "panel-focus p-3 sm:p-4",
+                mapPick && !movingWineId ? "pb-36" : "",
+              ].join(" ")}
+            >
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 className="display text-xl text-ink sm:text-2xl">
                   {activeCellar ? activeCellar.name : t("cava.map")}
@@ -1508,6 +1501,7 @@ export default function CavaPage() {
                     selectWine(w, false, "mapa");
                     setMapPickId(w.id);
                   }}
+                  hideInlineMove
                   onEmptySlot={(slot) => openAdd(slot, { step: "pick" })}
                   onMoveWine={handleMoveWine}
                   onPickForMove={(w) => {
@@ -1606,6 +1600,23 @@ export default function CavaPage() {
           </>
         )}
 
+        {mode === "cava" &&
+        mobilePanel === "mapa" &&
+        mapPick &&
+        !movingWineId ? (
+          <SelectedBottleBar
+            wine={mapPick}
+            cellars={cellars}
+            onOpened={() => openDepart(mapPick, "opened")}
+            onRemove={() => openDepart(mapPick, "removed")}
+            onView={() => selectWine(mapPick, true, "mapa")}
+            onMove={() => {
+              setMovingWineId(mapPick.id);
+              setSelectedId(mapPick.id);
+            }}
+          />
+        ) : null}
+
         <nav className="mobile-nav" aria-label={t("cava.navLabel")}>
           <div className="mx-auto grid max-w-lg grid-cols-3 gap-1">
             <button
@@ -1637,6 +1648,7 @@ export default function CavaPage() {
               onClick={() => {
                 setMode("cava");
                 setMobilePanel("mapa");
+                setMapPickId((prev) => prev ?? selectedId);
               }}
             >
               <span>{t("cava.map")}</span>

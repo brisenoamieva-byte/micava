@@ -891,17 +891,15 @@ export const en = {
   plus: {
     label: "Cavatale Plus",
     title: "Your pace, no rush",
-    lead:
-      "No paywall for now. We only track the free story quota to learn how Contar historia is used.",
+    lead: "The club is free. Asking for a story is never blocked.",
     storiesQuota: "Stories this month",
     storiesQuotaUsed: "{used} / {limit}",
     storiesQuotaUnknown: "Sign in to see your quota",
-    storiesRemaining: "{count} free stories left this month",
-    storiesExhausted:
-      "Hit the free reference quota — we still won’t block you; Plus would make stories unlimited.",
-    pricingHint: "Plus planned ~${mxn} MXN / year (≈ ${usd} USD). Not charging yet.",
+    storiesRemaining: "{count} reference stories this month. The club stays free.",
+    storiesExhausted: "Past this month's reference. You can keep going: the club is free.",
+    pricingHint: "No charge. Cavatale is a club.",
     include: {
-      storiesUnlimited: "Unlimited stories (when billing ships)",
+      storiesUnlimited: "Stories, with no charge",
       openTonight: "Deeper Open tonight",
       drinkWindows: "Finer windows & alerts",
       valueRefresh: "More frequent cellar value refresh",

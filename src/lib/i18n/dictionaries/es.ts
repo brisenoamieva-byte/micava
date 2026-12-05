@@ -878,17 +878,15 @@ export const es = {
   plus: {
     label: "Cavatale Plus",
     title: "Tu ritmo, sin prisa",
-    lead:
-      "Sin paywall por ahora. Usamos el cupo free solo para entender cuánto se usa Contar historia.",
+    lead: "El club es gratis. Contar historia no se bloquea.",
     storiesQuota: "Historias este mes",
     storiesQuotaUsed: "{used} / {limit}",
     storiesQuotaUnknown: "Inicia sesión para ver tu cuota",
-    storiesRemaining: "Te quedan {count} historias free este mes",
-    storiesExhausted:
-      "Llegaste al cupo free de referencia — seguimos sin bloquearte; Plus las haría ilimitadas.",
-    pricingHint: "Plus planeado ~${mxn} MXN / año (≈ ${usd} USD). Aún no cobramos.",
+    storiesRemaining: "{count} historias de referencia este mes. El club sigue gratis.",
+    storiesExhausted: "Pasaste la referencia del mes. Puedes seguir: el club es gratis.",
+    pricingHint: "Sin cobro. Cavatale es un club.",
     include: {
-      storiesUnlimited: "Historias ilimitadas (cuando haya cobro)",
+      storiesUnlimited: "Historias, sin cobro",
       openTonight: "Abrir hoy con más profundidad",
       drinkWindows: "Ventanas y avisos más finos",
       valueRefresh: "Actualizar valor de cava con más frecuencia",

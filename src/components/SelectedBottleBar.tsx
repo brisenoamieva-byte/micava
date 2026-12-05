@@ -40,32 +40,34 @@ export function SelectedBottleBar({
   );
 
   return (
-    <div className="mb-3 rounded-[18px] border border-[var(--line)] bg-[var(--surface-solid)] p-3.5 shadow-[0_8px_24px_rgba(28,22,18,0.06)]">
-      <p className="text-lg font-bold leading-none tracking-tight text-[var(--wine-deep)]">
-        {place}
-      </p>
-      <p className="mt-1.5 text-base font-semibold leading-snug text-ink">
-        {wine.name}
-      </p>
-      <div className="mt-3 grid grid-cols-1 gap-2">
-        <button
-          type="button"
-          className="btn btn-primary min-h-[52px] w-full text-base"
-          onClick={onOpened}
-        >
-          {t("wine.opened")}
-        </button>
-        <div className="grid grid-cols-2 gap-2">
+    <div className="map-bottle-dock" role="region" aria-label={wine.name}>
+      <div className="mx-auto max-w-lg">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 truncate text-base font-bold text-ink">
+            {wine.name}
+          </p>
+          <p className="shrink-0 text-sm font-bold text-[var(--wine-deep)]">
+            {place}
+          </p>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2">
           <button
             type="button"
-            className="btn btn-ghost min-h-[48px] border border-[var(--line)] text-base"
+            className="btn btn-primary min-h-[48px] w-full px-2 text-base"
+            onClick={onOpened}
+          >
+            {t("wine.opened")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost min-h-[48px] w-full px-2 text-base"
             onClick={onRemove}
           >
             {t("wine.remove")}
           </button>
           <button
             type="button"
-            className="btn btn-ghost min-h-[48px] border border-[var(--line)] text-base"
+            className="btn btn-ghost min-h-[48px] w-full px-2 text-base"
             onClick={onMove}
           >
             {t("wine.move")}
@@ -73,7 +75,7 @@ export function SelectedBottleBar({
         </div>
         <button
           type="button"
-          className="min-h-[44px] text-base font-medium text-ink underline-offset-2 hover:underline"
+          className="mt-1 min-h-[36px] w-full text-sm font-semibold text-[var(--wine)]"
           onClick={onView}
         >
           {t("wine.seeBottle")}

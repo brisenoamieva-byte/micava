@@ -593,6 +593,21 @@ select {
   background: color-mix(in srgb, var(--wine) 12%, white);
 }
 
+.map-bottle-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 35;
+  bottom: calc(4.35rem + env(safe-area-inset-bottom));
+  padding: 0.55rem 0.75rem 0.35rem;
+  background: var(--surface-solid);
+  border-top: 1px solid var(--line);
+}
+
+.map-bottle-dock .btn {
+  padding: 0.65rem 0.35rem;
+}
+
 .price-range {
   -webkit-appearance: none;
   appearance: none;
@@ -1058,7 +1073,8 @@ select {
   }
 
   .mobile-only,
-  .mobile-nav {
+  .mobile-nav,
+  .map-bottle-dock {
     display: none !important;
   }
 }

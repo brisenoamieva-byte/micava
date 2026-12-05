@@ -74,8 +74,8 @@ export default function HomePage() {
         <section className="relative flex flex-1 flex-col justify-center py-10 sm:py-14 md:py-16">
           <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-8 lg:gap-12">
             <div className="relative max-w-xl">
-              <h1 className="fade-up leading-none text-ink">
-                <BrandWordmark size="hero" />
+              <h1 className="fade-up display max-w-lg text-4xl leading-tight text-ink sm:text-5xl">
+                {t("landing.heroTitle")}
               </h1>
               <p className="fade-up-delay mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:mt-6 sm:text-lg md:text-[1.25rem] md:leading-snug">
                 {t("landing.hero")}

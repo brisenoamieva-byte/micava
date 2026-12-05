@@ -52,8 +52,8 @@ export const en = {
     openMyCellar: "Open my cellar",
     haveAccount: "I already have an account",
     bottlesValue: "{bottles} bottles · {value}",
-    hero:
-      "Scan the label and ask for the story right away. Your cellar map, whenever you want to inventory.",
+    heroTitle: "Scan the label. Ask for the story.",
+    hero: "Your cellar map, whenever you want to keep track.",
     howTitle: "How it works",
     howHeadline: "Scan → story → map.",
     howLead:

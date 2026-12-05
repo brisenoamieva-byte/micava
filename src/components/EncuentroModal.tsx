@@ -19,7 +19,7 @@ import {
 import type { Encounter, EncounterDraft, WineDraft } from "@/lib/types";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
-import { buildMesaShareText, shareOrCopyText } from "@/lib/share-wine";
+import { buildMesaShareText, shareTextWithImages } from "@/lib/share-wine";
 import { countryDisplayName } from "@/lib/wines";
 
 type Step = "identify" | "story";
@@ -29,7 +29,10 @@ type Props = {
   onClose: () => void;
   onSave: (entry: Omit<Encounter, "id" | "at">) => void;
   /** After bitácora save, optionally open Agregar with this identity. */
-  onAlsoAddToCava?: (draft: WineDraft) => void;
+  onAlsoAddToCava?: (
+    draft: WineDraft,
+    extras?: { labelImageDataUrl?: string | null }
+  ) => void;
   /** Prefill from another flow (e.g. Agregar → Contar historia sin guardar). */
   prefill?: EncounterDraft | WineDraft | null;
 };
@@ -383,10 +386,18 @@ export function EncuentroModal({
       kimiPairings: research.kimiPairings,
       slot: null,
     });
-    const result = await shareOrCopyText(text, identity.name.trim());
-    if (result === "copied") {
-      setShareHint(t("common.copied"));
-      window.setTimeout(() => setShareHint(null), 2000);
+    const result = await shareTextWithImages({
+      text,
+      title: identity.name.trim(),
+      images: scanImages,
+    });
+    if (result === "copied" || result === "text-only") {
+      setShareHint(
+        result === "text-only"
+          ? t("scan.sharePhotoMissing")
+          : t("common.copied")
+      );
+      window.setTimeout(() => setShareHint(null), 2500);
     }
   }
 
@@ -421,11 +432,14 @@ export function EncuentroModal({
     });
     setSaved(true);
     if (alsoAdd && onAlsoAddToCava) {
-      onAlsoAddToCava({
-        ...toWineDraft(identity),
-        price: research.kimiPrice,
-        vivino: research.kimiVivino,
-      });
+      onAlsoAddToCava(
+        {
+          ...toWineDraft(identity),
+          price: research.kimiPrice,
+          vivino: research.kimiVivino,
+        },
+        { labelImageDataUrl: scanImages[0] ?? null }
+      );
     } else {
       onClose();
     }

@@ -96,7 +96,7 @@ export function CellarUnitsBar({
     <section className="panel-quiet p-2.5 sm:p-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+          <p className="text-base font-bold text-ink">
             {t("units.yourUnits")}
           </p>
           <p className="mt-0.5 text-sm text-ink-soft">
@@ -122,15 +122,15 @@ export function CellarUnitsBar({
                 type="button"
                 onClick={() => onSelect(c.id)}
                 className={[
-                  "min-h-[40px] rounded-l-[10px] border px-3 py-2 text-left text-sm transition",
+                  "min-h-[48px] rounded-l-[14px] border px-3 py-2 text-left text-base transition",
                   active
                     ? "border-[rgba(110,31,44,0.35)] bg-[rgba(110,31,44,0.1)] font-medium text-ink"
                     : "border-[rgba(20,18,16,0.1)] bg-[rgba(255,252,247,0.45)] text-ink hover:border-[rgba(110,31,44,0.25)]",
                 ].join(" ")}
               >
                 {c.name}
-                <span className="ml-2 text-xs text-ink-soft">
-                  {c.cols}×{c.rows.length} · {n}
+                <span className="ml-2 text-sm font-semibold text-ink-soft">
+                  {t("cava.bottlesCount", { count: n })}
                 </span>
               </button>
               <button

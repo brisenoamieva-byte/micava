@@ -227,10 +227,15 @@ export function DepartTasteModal({
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+        <p className="text-sm font-semibold text-ink-soft">
           {wine.name}
           {wine.winery ? ` · ${wine.winery}` : ""}
           {wine.vintage ? ` · ${wine.vintage}` : ""}
+          {wine.slot && wine.slot !== "abajo"
+            ? ` · ${wine.slot}`
+            : wine.slot === "abajo"
+              ? ` · ${t("wine.belowOut")}`
+              : ""}
         </p>
         <h2 id="depart-taste-title" className="display mt-1 text-3xl text-ink">
           {t(titleKey)}

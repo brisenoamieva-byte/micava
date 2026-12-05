@@ -18,7 +18,7 @@ import { computeDrinkWindow, drinkStatus } from "@/lib/drink-window";
 import {
   buildMesaShareText,
   buildWineShareText,
-  shareOrCopyText,
+  shareTextWithImages,
 } from "@/lib/share-wine";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
@@ -55,6 +55,8 @@ type Props = {
   onMove?: (wine: Wine) => void;
   /** Jump to map and pulse this bottle’s slot. */
   onLocate?: (wine: Wine) => void;
+  /** Furniture name, so the slot reads “Bar · 4A”. */
+  placeName?: string | null;
   /** After story wow — invite a friend to Cavatale. */
   onInviteFriend?: () => void;
 };
@@ -74,6 +76,7 @@ export function WineDetail({
   onMove,
   onLocate,
   onInviteFriend,
+  placeName = null,
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
@@ -345,10 +348,16 @@ export function WineDetail({
     if (!wine) return;
     const text =
       kind === "mesa" ? buildMesaShareText(wine) : buildWineShareText(wine);
-    const result = await shareOrCopyText(text, wine.name);
-    if (result === "copied") {
-      setShareHint(t("common.copied"));
-      window.setTimeout(() => setShareHint(null), 2000);
+    const result = await shareTextWithImages({
+      text,
+      title: wine.name,
+      images: labelSrc ? [labelSrc] : [],
+    });
+    if (result === "copied" || result === "text-only") {
+      setShareHint(
+        result === "text-only" ? t("scan.sharePhotoMissing") : t("common.copied")
+      );
+      window.setTimeout(() => setShareHint(null), 2500);
     }
   }
 
@@ -571,9 +580,56 @@ export function WineDetail({
           <p className="mt-1 text-sm text-ink-soft">
             {wine.winery || t("wine.noWinery")} · {wine.vintage ?? t("wine.naVintage")}
           </p>
+          <p className="mt-1.5 text-lg font-bold leading-none tracking-tight text-[var(--wine-deep)]">
+            {!wine.slot || wine.slot === "abajo"
+              ? wine.slot === "abajo"
+                ? t("wine.belowOut")
+                : t("wine.noLocation")
+              : placeName
+                ? `${placeName} · ${wine.slot}`
+                : wine.slot}
+          </p>
         </div>
         <CountryFlag country={wine.country} size="lg" />
       </div>
+
+      {onOpened || onRemove || onMove ? (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {onOpened ? (
+            <button
+              type="button"
+              className="btn btn-primary col-span-2 min-h-[52px] text-base"
+              onClick={() => onOpened(wine)}
+            >
+              {t("wine.opened")}
+            </button>
+          ) : null}
+          {onRemove ? (
+            <button
+              type="button"
+              className={[
+                "btn btn-ghost min-h-[48px] border border-[var(--line)] text-base",
+                onMove ? "" : "col-span-2",
+              ].join(" ")}
+              onClick={() => onRemove(wine)}
+            >
+              {t("wine.remove")}
+            </button>
+          ) : null}
+          {onMove ? (
+            <button
+              type="button"
+              className={[
+                "btn btn-ghost min-h-[48px] border border-[var(--line)] text-base",
+                onRemove ? "" : "col-span-2",
+              ].join(" ")}
+              onClick={() => onMove(wine)}
+            >
+              {t("wine.move")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 sm:mt-5">
         <span className="inline-flex items-center gap-1.5 text-xs text-ink-soft">
@@ -799,18 +855,6 @@ export function WineDetail({
 
             </div>
           ) : null}
-        </div>
-      ) : null}
-
-      {onOpened ? (
-        <div className="mt-5">
-          <button
-            type="button"
-            className="btn btn-primary min-h-[48px] min-w-0 w-full px-3 text-base"
-            onClick={() => onOpened(wine)}
-          >
-            {t("wine.opened")}
-          </button>
         </div>
       ) : null}
 
@@ -1082,23 +1126,6 @@ export function WineDetail({
                     onClick={() => onEdit(wine)}
                   >
                     {t("common.edit")}
-                  </button>
-                ) : null}
-                {onRemove ? (
-                  <button
-                    type="button"
-                    className="btn min-h-[48px] min-w-0 w-full border border-[rgba(110,31,44,0.35)] bg-[rgba(110,31,44,0.08)] px-3 text-[var(--wine-deep)] sm:col-span-2"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          t("wine.confirmRemoveNamed", { name: wine.name })
-                        )
-                      ) {
-                        onRemove(wine);
-                      }
-                    }}
-                  >
-                    {t("wine.remove")}
                   </button>
                 ) : null}
               </div>

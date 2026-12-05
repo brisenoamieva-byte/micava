@@ -531,6 +531,8 @@ export function CellarMap({
   }
 
   function beginPress(wine: Wine, e: ReactPointerEvent<HTMLElement>) {
+    // On a phone, a slow tap must not start a move. Move is an explicit button.
+    if (touchUi) return;
     if (!onPickForMove) return;
     if (e.button !== 0) return;
     // Don't arm pick while starting an HTML5 drag on fine pointers

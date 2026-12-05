@@ -117,10 +117,133 @@ export function buildPublicCellarShareText(url: string): string {
   return [`Te comparto mi cava en Cavatale.`, "", url].join("\n");
 }
 
+export type ShareOutcome = "shared" | "copied" | "cancelled" | "text-only";
+
+function dataUrlToFile(dataUrl: string, filename: string): File | null {
+  try {
+    const comma = dataUrl.indexOf(",");
+    if (!dataUrl.startsWith("data:") || comma < 0) return null;
+    const meta = dataUrl.slice(5, comma);
+    const mime = meta.split(";")[0] || "image/jpeg";
+    const raw = dataUrl.slice(comma + 1);
+    const binary = meta.includes("base64") ? atob(raw) : decodeURIComponent(raw);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const ext = mime.includes("png")
+      ? "png"
+      : mime.includes("webp")
+        ? "webp"
+        : "jpg";
+    const name = filename.includes(".") ? filename : `${filename}.${ext}`;
+    return new File([bytes], name, { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+async function sourceToFile(
+  source: string,
+  filename: string
+): Promise<File | null> {
+  if (source.startsWith("data:")) return dataUrlToFile(source, filename);
+  try {
+    const res = await fetch(source);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.size) return null;
+    const type = blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+    const ext = type.includes("png") ? "png" : "jpg";
+    const name = filename.includes(".") ? filename : `${filename}.${ext}`;
+    return new File([blob], name, { type });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Share text plus label photos. Phones that support the share sheet
+ * (WhatsApp included) receive the image. Otherwise the text still goes out.
+ */
+export async function shareTextWithImages(opts: {
+  text: string;
+  title?: string;
+  images?: Array<string | null | undefined>;
+}): Promise<ShareOutcome> {
+  const sources = (opts.images ?? []).filter(
+    (src): src is string => Boolean(src && src.trim())
+  );
+  const files: File[] = [];
+  const remote: string[] = [];
+  sources.forEach((src, i) => {
+    if (src.startsWith("data:")) {
+      const file = dataUrlToFile(src, `etiqueta-${i + 1}`);
+      if (file) files.push(file);
+    } else {
+      remote.push(src);
+    }
+  });
+
+  const title = opts.title?.trim() || "Cavatale";
+  // Data-URL photos must be shared before any await, or iOS drops the tap.
+  if (
+    files.length > 0 &&
+    remote.length === 0 &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
+    const payload = { title, text: opts.text, files };
+    try {
+      const allowed =
+        typeof navigator.canShare !== "function" ||
+        navigator.canShare(payload);
+      if (allowed) {
+        await navigator.share(payload);
+        return "shared";
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        return "cancelled";
+      }
+    }
+  }
+
+  for (let i = 0; i < remote.length; i++) {
+    const file = await sourceToFile(remote[i], `etiqueta-${files.length + 1}`);
+    if (file) files.push(file);
+  }
+
+  if (
+    files.length > 0 &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
+    const payload = { title, text: opts.text, files };
+    try {
+      const allowed =
+        typeof navigator.canShare !== "function" ||
+        navigator.canShare(payload);
+      if (allowed) {
+        await navigator.share(payload);
+        return "shared";
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        return "cancelled";
+      }
+    }
+  }
+
+  const textResult = await shareOrCopyText(opts.text, title);
+  if (files.length > 0 && (textResult === "shared" || textResult === "copied")) {
+    return "text-only";
+  }
+  return textResult;
+}
+
 export async function shareOrCopyText(
   text: string,
   title?: string
-): Promise<"shared" | "copied" | "cancelled"> {
+): Promise<ShareOutcome> {
   try {
     if (typeof navigator !== "undefined" && navigator.share) {
       await navigator.share({ title: title ?? "Cavatale", text });

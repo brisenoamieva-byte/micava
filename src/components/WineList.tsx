@@ -27,6 +27,7 @@ type Props = {
   inventoryCount?: number;
   /** Reset filters when the list is empty because of filters. */
   onClearFilters?: () => void;
+  cellars?: { id: string; name: string }[];
 };
 
 /** Approx row height incl. gap — used for windowing large cellars. */
@@ -42,6 +43,7 @@ export function WineList({
   compact = false,
   inventoryCount,
   onClearFilters,
+  cellars = [],
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
@@ -154,7 +156,7 @@ export function WineList({
                 type="button"
                 onClick={() => onSelect(wine)}
                 className={[
-                  "wine-list-row grid w-full grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-[10px] border px-2.5 text-left transition sm:gap-3 sm:px-3",
+                  "wine-list-row grid w-full grid-cols-[auto_auto_1fr_auto] items-center gap-2.5 rounded-[14px] border px-2.5 text-left transition sm:gap-3 sm:px-3",
                   virtualize
                     ? "mb-1 h-[54px] py-0"
                     : "min-h-[52px] py-3 sm:py-2.5",
@@ -164,6 +166,7 @@ export function WineList({
                 ].join(" ")}
               >
                 <CountryFlag country={wine.country} size="md" />
+                <BottleSlot wine={wine} cellars={cellars} />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5">
                     <span
@@ -205,5 +208,50 @@ export function WineList({
         </div>
       </div>
     </div>
+  );
+}
+
+function BottleSlot({
+  wine,
+  cellars,
+}: {
+  wine: Wine;
+  cellars: { id: string; name: string }[];
+}) {
+  const t = useT();
+  const placed = Boolean(wine.slot && wine.slot !== "abajo");
+  const unit = cellars.find((c) => c.id === wine.cellarId)?.name;
+  const code = placed
+    ? wine.slot
+    : wine.slot === "abajo"
+      ? t("wine.chipOut")
+      : "·";
+  const title = placed
+    ? unit
+      ? `${unit} · ${wine.slot}`
+      : (wine.slot ?? "")
+    : wine.slot === "abajo"
+      ? t("wine.belowOut")
+      : t("wine.noLocation");
+
+  return (
+    <span
+      className={[
+        "flex h-11 min-w-[3.1rem] shrink-0 flex-col items-center justify-center rounded-[12px] px-1 text-center",
+        placed
+          ? "bg-[color-mix(in_srgb,var(--wine)_12%,white)] text-[var(--wine-deep)]"
+          : "bg-[rgba(28,25,23,0.06)] text-ink-soft",
+      ].join(" ")}
+      title={title}
+    >
+      <span className="text-[15px] font-extrabold leading-none tabular-nums">
+        {code}
+      </span>
+      {unit && placed ? (
+        <span className="mt-0.5 max-w-[4.2rem] truncate text-[10px] font-bold leading-none">
+          {unit}
+        </span>
+      ) : null}
+    </span>
   );
 }

@@ -40,6 +40,8 @@ type Props = {
   initialStep?: "pick" | "form";
   /** Prefill identity (e.g. from Escanear botella → también sumar a cava). */
   prefillDraft?: WineDraft | null;
+  /** Label already scanned in the story step. */
+  prefillLabelImage?: string | null;
   editing?: Wine | null;
   onClose: () => void;
   onSubmit: (
@@ -114,6 +116,7 @@ export function WineFormModal({
   initialSlot = "",
   initialStep = "pick",
   prefillDraft = null,
+  prefillLabelImage = null,
   editing = null,
   onClose,
   onSubmit,
@@ -129,6 +132,7 @@ export function WineFormModal({
   const [step, setStep] = useState<"pick" | "form">("pick");
   const [catalogQuery, setCatalogQuery] = useState("");
   const [fromExisting, setFromExisting] = useState(false);
+  const [showCard, setShowCard] = useState(false);
   /** User chose to save before market enrich finishes. */
   const [skipPriceWait, setSkipPriceWait] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -187,6 +191,7 @@ export function WineFormModal({
     setError("");
     setCatalogQuery("");
     setFromExisting(false);
+    setShowCard(false);
     setSkipPriceWait(false);
     setScanning(false);
     setEnriching(false);
@@ -204,6 +209,7 @@ export function WineFormModal({
     } else if (prefillDraft) {
       setStep("form");
       setFromExisting(true);
+      setLabelImageDataUrl(prefillLabelImage ?? null);
       setDraft({
         ...prefillDraft,
         cellarId: prefillDraft.cellarId ?? activeCellarId,
@@ -214,7 +220,7 @@ export function WineFormModal({
       // Always offer scan vs manual (and catalog when it exists).
       setStep(initialStep === "form" ? "form" : "pick");
     }
-  }, [open, editing, prefillDraft, initialSlot, initialStep, activeCellarId]);
+  }, [open, editing, prefillDraft, prefillLabelImage, initialSlot, initialStep, activeCellarId]);
 
   useEffect(() => {
     return () => {
@@ -476,6 +482,7 @@ export function WineFormModal({
   }
 
   const showingPick = !editing && step === "pick";
+  const placingKnown = Boolean(prefillDraft) && !editing;
 
   return (
     <div
@@ -517,7 +524,7 @@ export function WineFormModal({
                       : t("wine.pickOrNew")
                   : fromExisting
                     ? prefillDraft
-                      ? t("wine.scanPrefillHint")
+                      ? t("wine.placeNowHint")
                       : t("wine.copiedDataHint")
                     : t("wine.completeNewWine")}
             </p>
@@ -703,7 +710,35 @@ export function WineFormModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit}>
-            {!editing ? (
+            {placingKnown ? (
+              <div className="mb-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  {labelImageDataUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={labelImageDataUrl}
+                      alt={t("wine.scannedLabelAlt")}
+                      className="h-20 w-16 rounded-[14px] object-cover"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <p className="text-lg font-bold leading-tight text-ink">
+                      {draft.name}
+                    </p>
+                    <p className="mt-0.5 text-sm text-ink-soft">
+                      {[draft.winery, draft.vintage].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="min-h-[44px] text-base font-semibold text-ink underline-offset-2 hover:underline"
+                  onClick={() => setShowCard((v) => !v)}
+                >
+                  {showCard ? t("wine.hideCard") : t("wine.correctCard")}
+                </button>
+              </div>
+            ) : !editing ? (
               <button
                 type="button"
                 className="mb-3 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline"
@@ -719,6 +754,7 @@ export function WineFormModal({
               </button>
             ) : null}
 
+            {placingKnown ? null : (
             <div className="mb-3 flex flex-col gap-2">
               <LabelPhotoCapture
                 images={scanImages}
@@ -770,8 +806,10 @@ export function WineFormModal({
                 </div>
               ) : null}
             </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={placingKnown && !showCard ? "hidden" : "contents"}>
               <label className="sm:col-span-2">
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
                   {t("wine.name")} *
@@ -889,6 +927,7 @@ export function WineFormModal({
                   </span>
                 ) : null}
               </label>
+              </div>
 
               <label>
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
@@ -914,7 +953,7 @@ export function WineFormModal({
                 />
               </label>
 
-              <label>
+              <label className={placingKnown && !showCard ? "hidden" : undefined}>
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
                   {t("wine.purchasePrice")}
                 </span>
@@ -979,6 +1018,7 @@ export function WineFormModal({
                     <select
                       className={fieldClass}
                       value={draft.location}
+                      autoFocus={placingKnown}
                       onChange={(e) => patch("location", e.target.value)}
                     >
                       <option value="">{t("wine.noSlot")}</option>
@@ -993,6 +1033,7 @@ export function WineFormModal({
                 </>
               ) : null}
 
+              <div className={placingKnown && !showCard ? "hidden" : "contents"}>
               <label>
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
                   {t("wine.country")} *
@@ -1045,6 +1086,7 @@ export function WineFormModal({
                   placeholder={t("wine.agingPlaceholder")}
                 />
               </label>
+              </div>
 
               {editing ? (
                 <>

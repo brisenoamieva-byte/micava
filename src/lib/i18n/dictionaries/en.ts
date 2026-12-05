@@ -236,13 +236,15 @@ export const en = {
     howItWorks: "How it works",
     cellarMap: "Cellar map",
     tapToAdd: "Tap + to add",
-    tapSlotsHint: "+ in slots",
+    tapSlotsHint: "Tap + to add",
     freeSlots: "{count} free",
     createUnitHint: "Create a unit to start placing bottles.",
     createUnitGridHint: "Create a unit to see its grid.",
     moving: "Moving",
     movingHint:
       "Now tap the destination slot on the map. You can switch units above.",
+    swapConfirm:
+      "Slot {slot} already has “{to}”. Swap it with “{from}”?",
     occupySlot: "Use available slot",
     noEmptySlots: "No free slots",
     bottleDetail: "Bottle details",
@@ -522,6 +524,11 @@ export const en = {
     slotFromCellar: "Or pick one you already have",
     pickOrNew: "Pick one you already have, or add a different wine.",
     scanPrefillHint: "Scan data · choose unit and slot to add it.",
+    placeNowHint: "The story is done. Pick the slot and save.",
+    correctCard: "Fix the details",
+    hideCard: "Hide details",
+    seeBottle: "See this bottle",
+    chipOut: "Out",
     copiedDataHint: "Copied details · choose unit and location.",
     completeNewWine:
       "Check card and price, pick a slot, and save. Tell the story later in Details.",
@@ -608,6 +615,8 @@ export const en = {
     storyHookLead: "Tell this bottle’s story.",
     thinStoryHint: "If it sounds generic, ask for another version.",
     shareWhatsappFirst: "Send on WhatsApp",
+    sharePhotoMissing:
+      "The text was sent. This phone couldn’t attach the photo.",
     cavataleRubric:
       "Market consensus + craft, place, people, and table.",
     confirmingMarket: "Confirming market data…",
@@ -996,7 +1005,7 @@ export const en = {
     droppingName: "Dropping · {name}",
     droppingHint: "Drop on the new slot or in Below / out.",
     moveHintTouch:
-      "To move: press and hold the bottle, then tap the new slot. Tap = view · + = add.",
+      "Tap the bottle. Then choose Move and tap the new slot. + adds a bottle.",
     moveHintDesktop:
       "To move: drag the bottle to the new slot (or Below / out). Click = view · + = add.",
     sendBelowOut: "Send below / out",
@@ -1054,7 +1063,7 @@ export const en = {
     openedLead:
       "Taste first: note and photo. The story is optional to share.",
     giftedLead: "Something nice you can tell whoever receives it.",
-    removedLead: "It will leave inventory. You can leave a short note.",
+    removedLead: "It leaves your inventory and the slot is free.",
     tellThem: "Tell them this",
     shareWhatsapp: "Share via WhatsApp",
     copiedWhatsapp: "Copied for WhatsApp",
@@ -1097,7 +1106,7 @@ export const en = {
     rename: "Rename",
     principal: "Main",
     yourUnits: "Your units",
-    unitsHint: "Pick a unit to see its grid · {count} below / no slot",
+    unitsHint: "{count} bottles with no place on the map",
     newUnit: "+ New unit",
     newUnitTitle: "New unit",
     editUnit: "Edit unit",

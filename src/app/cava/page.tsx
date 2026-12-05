@@ -23,6 +23,7 @@ import { ShareCavaModal } from "@/components/ShareCavaModal";
 import { StatsDashboard } from "@/components/StatsDashboard";
 import { WineDetail } from "@/components/WineDetail";
 import { WineFormModal } from "@/components/WineFormModal";
+import { SelectedBottleBar } from "@/components/SelectedBottleBar";
 import { WineList } from "@/components/WineList";
 import { useCellar, wineToDraft } from "@/lib/cellar-store";
 import { useAuth } from "@/lib/auth-store";
@@ -44,6 +45,7 @@ import {
   filterWines,
   formatCavataleRating,
   getEmptySlots,
+  getWineBySlot,
 } from "@/lib/wines";
 import { clientCountryCodeHint } from "@/lib/market-geo";
 
@@ -114,6 +116,9 @@ export default function CavaPage() {
     "pick"
   );
   const [formPrefill, setFormPrefill] = useState<WineDraft | null>(null);
+  const [formLabelImage, setFormLabelImage] = useState<string | null>(null);
+  /** Bottle tapped on the phone map — not the auto-selected first wine. */
+  const [mapPickId, setMapPickId] = useState<string | null>(null);
   const [encuentroOpen, setEncuentroOpen] = useState(false);
   const [encuentroPrefill, setEncuentroPrefill] = useState<WineDraft | null>(
     null
@@ -143,6 +148,7 @@ export default function CavaPage() {
   const importPlaceContinueRef = useRef(false);
   const skipSearchToastRef = useRef(false);
   const lastSearchToastKeyRef = useRef("");
+  const searchQueryApplied = useRef("");
 
   function closeMoreMenu() {
     if (moreMenuRef.current) moreMenuRef.current.open = false;
@@ -312,20 +318,24 @@ export default function CavaPage() {
     showFoundToast(wine);
   }
 
-  // Search → jump to the furniture that holds the first match (≤3s find).
+  // Search jumps to a match once per query. It must not replace a bottle
+  // the person already tapped (that was removing the wrong one).
   useEffect(() => {
     const q = filters.query.trim();
     if (!q) {
+      searchQueryApplied.current = "";
       setLocateTargetId(null);
       lastSearchToastKeyRef.current = "";
       return;
     }
     if (visible.length === 0) return;
+    if (searchQueryApplied.current === q) return;
+    searchQueryApplied.current = q;
     const first = visible[0];
     if (first?.cellarId && first.cellarId !== activeCellarId) {
       setActiveCellarId(first.cellarId);
     }
-    if (visible.length === 1) {
+    if (visible.length === 1 && !visible.some((w) => w.id === selectedId)) {
       setSelectedId(first.id);
     }
 
@@ -335,18 +345,18 @@ export default function CavaPage() {
       return;
     }
     if (q.length < 2) return;
-    // One toast per focused bottle while typing — not per keystroke.
     if (lastSearchToastKeyRef.current === first.id) return;
     lastSearchToastKeyRef.current = first.id;
     showFoundToast(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast on search focus change only
-  }, [filters.query, visible, activeCellarId, setActiveCellarId]);
+  }, [filters.query, visible, activeCellarId, setActiveCellarId, selectedId]);
 
-  const selected =
-    visible.find((w) => w.id === selectedId) ??
-    wines.find((w) => w.id === selectedId) ??
-    visible[0] ??
-    null;
+  const selected = selectedId
+    ? (wines.find((w) => w.id === selectedId) ?? null)
+    : null;
+  const mapPick = mapPickId
+    ? (wines.find((w) => w.id === mapPickId) ?? null)
+    : null;
 
   const selectedHasStory = Boolean(
     selected?.kimiSummary ||
@@ -420,11 +430,19 @@ export default function CavaPage() {
     setMobilePanel(detailReturn);
   }
 
-  function openAdd(slot = "", opts?: { step?: "pick" | "form"; prefill?: WineDraft | null }) {
+  function openAdd(
+    slot = "",
+    opts?: {
+      step?: "pick" | "form";
+      prefill?: WineDraft | null;
+      labelImageDataUrl?: string | null;
+    }
+  ) {
     setEditing(null);
     setFormSlot(slot);
     setFormInitialStep(opts?.step ?? "pick");
     setFormPrefill(opts?.prefill ?? null);
+    setFormLabelImage(opts?.labelImageDataUrl ?? null);
     setFormOpen(true);
     setMode("cava");
   }
@@ -450,7 +468,22 @@ export default function CavaPage() {
   function handlePlaceMovingWine(slot: string) {
     if (!movingWineId) return;
     const destCellar = slot === "abajo" || !slot ? null : activeCellarId;
+    if (slot && slot !== "abajo") {
+      const occupant = getWineBySlot(wines, slot, destCellar);
+      if (occupant && occupant.id !== movingWineId) {
+        const moving = wines.find((w) => w.id === movingWineId);
+        const ok = window.confirm(
+          t("cava.swapConfirm", {
+            slot,
+            to: occupant.name,
+            from: moving?.name ?? t("common.bottle"),
+          })
+        );
+        if (!ok) return;
+      }
+    }
     moveWine(movingWineId, slot, destCellar);
+    setMapPickId(movingWineId);
     setMovingWineId(null);
   }
 
@@ -607,6 +640,7 @@ export default function CavaPage() {
     extras?: DepartExtras
   ) {
     departWine(wine.id, action, extras);
+    setMapPickId((prev) => (prev === wine.id ? null : prev));
     setSelectedId((prev) => (prev === wine.id ? null : prev));
     setMobilePanel(detailReturn);
     setDepartWineTarget(null);
@@ -627,7 +661,10 @@ export default function CavaPage() {
     backLabel:
       detailReturn === "mapa" ? t("cava.backToMap") : t("cava.backToList"),
     onEdit: openEdit,
-    onRemove: (w: Wine) => handleDepart(w, "removed"),
+    onRemove: (w: Wine) => openDepart(w, "removed"),
+    placeName: selected?.cellarId
+      ? (cellars.find((c) => c.id === selected.cellarId)?.name ?? null)
+      : null,
     onOpened: (w: Wine) => openDepart(w, "opened"),
     onInviteFriend: () => {
       handleInviteFriend();
@@ -1416,6 +1453,7 @@ export default function CavaPage() {
               </div>
               <WineList
                 wines={visible}
+                cellars={cellars}
                 selectedId={selected?.id ?? null}
                 onSelect={(w) => selectWine(w)}
                 inventoryCount={wines.length}
@@ -1433,13 +1471,19 @@ export default function CavaPage() {
         <div className="mobile-only mt-5 shrink-0">
           {mobilePanel === "mapa" && (
             <section className="panel-focus p-3 sm:p-4">
-              <OpenTonightStrip
-                wines={wines}
-                onSelectWine={(w) => selectWine(w, true, "mapa")}
-                onLocateWine={(w) => locateWineOnMap(w)}
-                onOpenedWine={(w) => openDepart(w, "opened")}
-                onOpenTonight={goToOpenTonight}
-              />
+              {mapPick && !movingWineId ? (
+                <SelectedBottleBar
+                  wine={mapPick}
+                  cellars={cellars}
+                  onOpened={() => openDepart(mapPick, "opened")}
+                  onRemove={() => openDepart(mapPick, "removed")}
+                  onView={() => selectWine(mapPick, true, "mapa")}
+                  onMove={() => {
+                    setMovingWineId(mapPick.id);
+                    setSelectedId(mapPick.id);
+                  }}
+                />
+              ) : null}
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 className="display text-xl text-ink sm:text-2xl">
                   {activeCellar ? activeCellar.name : t("cava.map")}
@@ -1460,7 +1504,10 @@ export default function CavaPage() {
                   focusWineId={mapFocusWineId}
                   focusToken={locateToken}
                   movingWineId={movingWineId}
-                  onSelect={(w) => selectWine(w, true, "mapa")}
+                  onSelect={(w) => {
+                    selectWine(w, false, "mapa");
+                    setMapPickId(w.id);
+                  }}
                   onEmptySlot={(slot) => openAdd(slot, { step: "pick" })}
                   onMoveWine={handleMoveWine}
                   onPickForMove={(w) => {
@@ -1495,6 +1542,7 @@ export default function CavaPage() {
               </div>
               <WineList
                 wines={visible}
+                cellars={cellars}
                 selectedId={selected?.id ?? null}
                 onSelect={(w) => selectWine(w, true, "lista")}
                 compact
@@ -1605,6 +1653,7 @@ export default function CavaPage() {
         initialSlot={formSlot}
         initialStep={formInitialStep}
         prefillDraft={formPrefill}
+        prefillLabelImage={formLabelImage}
         editing={editing}
         onClose={() => {
           setFormOpen(false);
@@ -1612,6 +1661,7 @@ export default function CavaPage() {
           setFormSlot("");
           setFormInitialStep("pick");
           setFormPrefill(null);
+          setFormLabelImage(null);
         }}
         onRequestStory={(draft) => {
           setFormOpen(false);
@@ -1677,10 +1727,14 @@ export default function CavaPage() {
         onSave={(entry) => {
           saveEncounter(entry);
         }}
-        onAlsoAddToCava={(draft) => {
+        onAlsoAddToCava={(draft, extras) => {
           setEncuentroOpen(false);
           setEncuentroPrefill(null);
-          openAdd("", { step: "form", prefill: draft });
+          openAdd("", {
+            step: "form",
+            prefill: draft,
+            labelImageDataUrl: extras?.labelImageDataUrl ?? null,
+          });
         }}
       />
 

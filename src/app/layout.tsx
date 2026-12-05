@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Outfit } from "next/font/google";
+import { Literata, Nunito } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-store";
 import { CellarProvider } from "@/lib/cellar-store";
 import { LocaleProvider } from "@/lib/i18n";
@@ -7,13 +7,14 @@ import { PasswordRecoveryRedirect } from "@/components/PasswordRecoveryRedirect"
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
-const outfit = Outfit({
+const outfit = Nunito({
   variable: "--font-outfit",
   subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
+const cormorant = Literata({
   variable: "--font-cormorant",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -67,7 +68,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#e5e2da",
+  themeColor: "#f6f3ee",
 };
 
 export default function RootLayout({

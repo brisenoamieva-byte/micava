@@ -225,13 +225,15 @@ export const es = {
     howItWorks: "Cómo funciona",
     cellarMap: "Mapa de la cava",
     tapToAdd: "Toca + para sumar",
-    tapSlotsHint: "+ en huecos",
+    tapSlotsHint: "Toca + para agregar",
     freeSlots: "{count} libres",
     createUnitHint: "Crea un mueble para empezar a acomodar botellas.",
     createUnitGridHint: "Crea un mueble para ver su rejilla.",
     moving: "Moviendo",
     movingHint:
       "Ahora toca el hueco destino en el mapa. Puedes cambiar de mueble arriba.",
+    swapConfirm:
+      "El hueco {slot} ya tiene “{to}”. ¿La cambias por “{from}”?",
     occupySlot: "Ocupar espacio disponible",
     noEmptySlots: "Sin huecos libres",
     bottleDetail: "Detalle de botella",
@@ -510,6 +512,11 @@ export const es = {
     slotFromCellar: "O elige una que ya tengas",
     pickOrNew: "Elige uno que ya tengas, o agrega uno distinto.",
     scanPrefillHint: "Datos del escaneo · elige mueble y casilla para sumarlo.",
+    placeNowHint: "La historia ya está. Elige el hueco y guarda.",
+    correctCard: "Corregir ficha",
+    hideCard: "Ocultar ficha",
+    seeBottle: "Ver esta botella",
+    chipOut: "Fuera",
     copiedDataHint: "Datos copiados · elige mueble y ubicación.",
     completeNewWine:
       "Revisa ficha y precio, elige hueco y guarda. La historia la cuentas después en Detalle.",
@@ -596,6 +603,8 @@ export const es = {
     storyHookLead: "Cuenta la historia de esta botella.",
     thinStoryHint: "Si suena genérica, pide otra versión.",
     shareWhatsappFirst: "Enviar por WhatsApp",
+    sharePhotoMissing:
+      "Se envió el texto. Este celular no dejó adjuntar la foto.",
     cavataleRubric:
       "Consenso de mercado + oficio, lugar, gente y mesa.",
     confirmingMarket: "Confirmando datos de mercado…",
@@ -983,7 +992,7 @@ export const es = {
     droppingName: "Soltando · {name}",
     droppingHint: "Suelta sobre el hueco nuevo o en Abajo / fuera.",
     moveHintTouch:
-      "Para mover: deja presionada la botella; luego toca el hueco nuevo. Toca = ver · + = agregar.",
+      "Toca la botella. Luego elige Mover y toca el hueco nuevo. + agrega una botella.",
     moveHintDesktop:
       "Para mover: arrastra la botella al hueco nuevo (o a Abajo / fuera). Clic = ver · + = agregar.",
     sendBelowOut: "Enviar abajo / fuera",
@@ -1040,7 +1049,7 @@ export const es = {
     removedSubmit: "Quitar",
     openedLead: "Primero tu cata: nota y foto. La historia, si quieres compartirla.",
     giftedLead: "Algo bonito que puedes contarle a quien la recibe.",
-    removedLead: "Saldrá del inventario. Puedes dejar una nota breve.",
+    removedLead: "Sale de tu inventario y el hueco queda libre.",
     tellThem: "Cuéntale esto",
     shareWhatsapp: "Compartir por WhatsApp",
     copiedWhatsapp: "Copiado para WhatsApp",
@@ -1083,7 +1092,7 @@ export const es = {
     rename: "Renombrar",
     principal: "Principal",
     yourUnits: "Tus muebles",
-    unitsHint: "Elige un mueble para ver su rejilla · {count} fuera / sin slot",
+    unitsHint: "{count} botellas sin lugar en el mapa",
     newUnit: "+ Nuevo mueble",
     newUnitTitle: "Nuevo mueble",
     editUnit: "Editar mueble",

@@ -1,27 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  /* Stone-cellar base — deeper than flat beige, still warm */
-  --bg: #d6d0c3;
-  --bg-deep: #c2bbad;
-  --surface: rgba(248, 245, 238, 0.84);
-  --surface-solid: #f7f4ed;
-  --ink: #12100e;
-  /* Slightly deeper for 11–12px labels on warm bg (readable without going muddy) */
-  --ink-soft: #3a342e;
-  --line: rgba(18, 16, 14, 0.16);
-  --wine: #6a1a28;
-  --wine-deep: #3f0f18;
-  --wine-soft: #a04d56;
-  --leaf: #2f4234;
-  --oak: #8a6a45;
-  /* Candlelit copper — story highlight against wine; use sparingly (~2% of UI) */
-  --spark: #b8814a;
-  --spark-deep: #8f5f32;
-  --spark-soft: rgba(184, 129, 74, 0.2);
-  --glow: rgba(106, 26, 40, 0.22);
-  --shadow: 0 20px 56px rgba(28, 20, 16, 0.16);
-  --radius: 14px;
+  /* Light table, not parchment. Flat so a phone screen stays readable. */
+  --bg: #f6f3ee;
+  --bg-deep: #ebe6de;
+  --surface: #fffcf9;
+  --surface-solid: #fffcf9;
+  --ink: #1c1917;
+  --ink-soft: #3f3834;
+  --line: rgba(28, 25, 23, 0.12);
+  --wine: #c4452d;
+  --wine-deep: #8f2d1c;
+  --wine-soft: #e08a72;
+  --leaf: #2f6b4f;
+  --oak: #a16207;
+  --spark: #e8a54b;
+  --spark-deep: #b45309;
+  --spark-soft: rgba(232, 165, 75, 0.22);
+  --glow: rgba(196, 69, 45, 0.18);
+  --shadow: 0 12px 32px rgba(28, 22, 18, 0.08);
+  --radius: 18px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -62,21 +60,19 @@
 
 .brand-cava {
   font-family: var(--font-cormorant), Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  letter-spacing: -0.04em;
   font-style: normal;
 }
 
 .brand-tale {
-  /* Same family as Cava — italic + wine = story half without a clash */
   font-family: var(--font-cormorant), Georgia, serif;
-  font-weight: 400;
-  font-style: italic;
+  font-weight: 600;
+  font-style: normal;
   color: var(--wine);
-  letter-spacing: -0.03em;
-  font-size: 1.02em;
+  letter-spacing: -0.04em;
+  font-size: 1em;
   line-height: 1;
-  margin-left: 0.01em;
 }
 
 .brand-wordmark--sm {
@@ -129,16 +125,10 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--ink);
-  /* Soft atmosphere — avoid hard stops that read as horizontal bands on tall PC layouts */
-  background:
-    radial-gradient(1200px 720px at 6% -6%, rgba(106, 26, 40, 0.12), transparent 62%),
-    radial-gradient(900px 600px at 98% 2%, rgba(47, 66, 52, 0.09), transparent 58%),
-    radial-gradient(700px 480px at 72% 0%, rgba(184, 129, 74, 0.05), transparent 55%),
-    linear-gradient(180deg, #e8e2d6 0%, var(--bg) 38%, #ddd5c6 100%);
-  background-attachment: fixed;
+  background: var(--bg);
   font-family: var(--font-outfit), system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 17px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   padding-left: env(safe-area-inset-left);
@@ -172,8 +162,8 @@ select {
 
 .display {
   font-family: var(--font-cormorant), Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 .grain {
@@ -187,7 +177,7 @@ select {
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.22;
+  opacity: 0;
   /* Fixed tile size + stitch — prevents stretched-noise banding on tall PC pages */
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
   background-size: 256px 256px;
@@ -196,28 +186,25 @@ select {
 }
 
 .panel {
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
   border-radius: var(--radius);
-  box-shadow: 0 10px 36px rgba(28, 20, 16, 0.06);
+  box-shadow: 0 8px 24px rgba(28, 22, 18, 0.05);
 }
 
 /* Secondary chrome (filtros, muebles, inventario) — opaque enough to hide body banding */
 .panel-quiet {
-  background: rgba(247, 244, 237, 0.92);
-  border: 1px solid rgba(18, 16, 14, 0.1);
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
   border-radius: calc(var(--radius) - 2px);
 }
 
 /* Dominant plane (mapa o detalle): solid surface, clearer edge */
 .panel-focus {
-  background: rgba(248, 245, 238, 0.97);
-  border: 1px solid rgba(18, 16, 14, 0.18);
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow:
-    0 1px 0 rgba(255, 252, 247, 0.7) inset,
-    0 14px 40px rgba(28, 20, 16, 0.08);
+  box-shadow: 0 10px 28px rgba(28, 22, 18, 0.06);
 }
 
 .btn {
@@ -238,32 +225,34 @@ select {
 }
 
 .btn:hover {
-  transform: translateY(-1px);
+  transform: none;
+}
+
+.btn:active {
+  transform: scale(0.98);
 }
 
 .btn-primary {
-  background: linear-gradient(165deg, var(--wine-soft) 0%, var(--wine) 42%, var(--wine-deep) 100%);
-  color: #faf7f1;
-  box-shadow: 0 12px 30px var(--glow);
+  background: var(--wine);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: none;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(165deg, var(--wine) 0%, var(--wine-deep) 100%);
-  box-shadow:
-    0 12px 30px var(--glow),
-    0 0 0 1px rgba(184, 129, 74, 0.35),
-    0 0 20px var(--spark-soft);
+  background: var(--wine-deep);
 }
 
 .btn-ghost {
-  background: rgba(248, 245, 238, 0.35);
+  background: #fff;
   border-color: var(--line);
   color: var(--ink);
+  font-weight: 600;
 }
 
 .btn-ghost:hover {
-  border-color: rgba(106, 26, 40, 0.4);
-  background: rgba(248, 245, 238, 0.72);
+  border-color: color-mix(in srgb, var(--wine) 45%, var(--line));
+  background: color-mix(in srgb, var(--wine) 6%, white);
 }
 
 .fade-up {
@@ -554,7 +543,7 @@ select {
   position: absolute;
   inset: 12% 18% 18% 28%;
   border-radius: 40% 40% 8% 8% / 12% 12% 55% 55%;
-  background: linear-gradient(180deg, rgba(160, 77, 86, 0.28), rgba(63, 15, 24, 0.62));
+  background: linear-gradient(180deg, rgba(224, 138, 114, 0.35), rgba(143, 45, 28, 0.72));
   transform: rotate(-8deg);
   filter: blur(0.2px);
 }
@@ -563,7 +552,7 @@ select {
   inset: 18% 8% 22% 48%;
   transform: rotate(10deg);
   opacity: 0.8;
-  background: linear-gradient(180deg, rgba(47, 66, 52, 0.2), rgba(106, 26, 40, 0.48));
+  background: linear-gradient(180deg, rgba(47, 107, 79, 0.25), rgba(196, 69, 45, 0.5));
 }
 
 .mobile-nav {
@@ -572,42 +561,36 @@ select {
   right: 0;
   bottom: 0;
   z-index: 40;
-  padding: 0.55rem 0.75rem calc(0.55rem + env(safe-area-inset-bottom));
-  padding-left: max(0.75rem, env(safe-area-inset-left));
-  padding-right: max(0.75rem, env(safe-area-inset-right));
-  background: rgba(247, 244, 237, 0.96);
-  border-top: 1px solid rgba(106, 26, 40, 0.12);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 -8px 28px rgba(28, 20, 16, 0.06);
+  padding: 0.45rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom));
+  padding-left: max(0.65rem, env(safe-area-inset-left));
+  padding-right: max(0.65rem, env(safe-area-inset-right));
+  background: #fff;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(28, 22, 18, 0.05);
 }
 
 .mobile-nav-btn {
-  min-height: 48px;
-  border-radius: 10px;
+  min-height: 52px;
+  border-radius: 14px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 0.9375rem; /* 15px — clearer on phone for ~60+ */
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 700;
   padding: 0.55rem 0.35rem;
-  transition:
-    background 0.3s var(--ease),
-    border-color 0.3s var(--ease),
-    color 0.3s var(--ease);
 }
 
 .mobile-nav-btn--primary {
-  color: var(--wine-deep);
-  border-color: rgba(106, 26, 40, 0.28);
-  background: rgba(106, 26, 40, 0.1);
-  font-weight: 600;
+  color: #fff;
+  border-color: transparent;
+  background: var(--wine);
+  font-weight: 800;
 }
 
 .mobile-nav-btn[aria-current="page"] {
   color: var(--wine-deep);
-  border-color: rgba(106, 26, 40, 0.28);
-  background: rgba(106, 26, 40, 0.08);
-  box-shadow: inset 0 -2px 0 0 var(--spark);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--wine) 12%, white);
 }
 
 .price-range {

@@ -27,10 +27,10 @@ export function CellarQuickActions({
         className="btn btn-primary flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-center sm:min-h-[56px]"
         onClick={onScan}
       >
-        <span className="text-sm font-medium leading-tight">
+        <span className="text-base font-bold leading-tight">
           {t("cava.quickScan")}
         </span>
-        <span className="text-[10px] font-normal opacity-90 sm:text-[11px]">
+        <span className="text-sm font-normal opacity-90">
           {t("cava.quickScanHint")}
         </span>
       </button>
@@ -40,10 +40,10 @@ export function CellarQuickActions({
         onClick={onPairMeal}
         disabled={pairMealDisabled}
       >
-        <span className="text-sm font-medium leading-tight text-ink">
+        <span className="text-base font-bold leading-tight text-ink">
           {t("cava.quickPairMeal")}
         </span>
-        <span className="text-[10px] text-ink-soft sm:text-[11px]">
+        <span className="text-sm text-ink-soft">
           {t("cava.quickPairMealHint")}
         </span>
       </button>

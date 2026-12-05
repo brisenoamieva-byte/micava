@@ -46,3 +46,5 @@ MiCava.xlsx
 
 # supabase local
 supabase/.temp/
+
+.vercel

@@ -536,7 +536,7 @@ export const es = {
     namePlaceholder: "Ej. Viña Alberdi",
     grapePlaceholder: "Tempranillo, melaza, agave…",
     agingPlaceholder: "Reserva, 12 meses…",
-    pricePlaceholder: "Propuesto por Kimi si hay dato",
+    pricePlaceholder: "Si hay un precio de referencia",
     chooseSlot: "Elige un hueco…",
     somethingWrong: "¿Algo incorrecto?",
     correctionHelp:
@@ -560,7 +560,7 @@ export const es = {
     noPriceOnFicha: " · tu ficha no tiene precio",
     priceUpdatedTo: "Precio actualizado a {price}",
     priceAlreadyWas: "Precio ya era {price}",
-    nothingToApply: "No hay valores de la IA para aplicar.",
+    nothingToApply: "No hay valores para aplicar.",
     savedOnCard: "Guardado en tu ficha",
     savedOnCardMany: "Guardado en tu ficha · {count} botellas iguales",
     priceVerifyFailed: "No se pudo verificar el precio.",
@@ -635,7 +635,7 @@ export const es = {
     couldNotTellStory: "No se pudo contar la historia. Intenta de nuevo.",
     researchBusy:
       "Ahora hay mucha demanda. Espera un momento e intenta de nuevo.",
-    unexpectedFormat: "La IA respondió en un formato inesperado. Reintenta.",
+    unexpectedFormat: "La respuesta vino en un formato inesperado. Reintenta.",
     tooManyRequests: "Demasiadas consultas. Espera un momento y reintenta.",
     couldNotIdentify:
       "No identifiqué el vino con certeza. Completa o corrige a mano.",

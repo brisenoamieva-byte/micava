@@ -234,14 +234,14 @@ export async function geminiGenerateJson(options: {
   try {
     payload = JSON.parse(rawText) as GeminiResponse;
   } catch {
-    throw new Error("Respuesta inválida de Gemini.");
+    throw new Error("La respuesta no se pudo leer. Inténtalo otra vez.");
   }
 
   const usage = parseGeminiUsage(payload);
   if (!res.ok) {
     throw Object.assign(
       new Error(
-        payload.error?.message || `Gemini respondió ${res.status}. Revisa la API key o cuotas.`
+        "No se pudo completar. Inténtalo en un momento."
       ),
       { usage }
     );
@@ -254,14 +254,14 @@ export async function geminiGenerateJson(options: {
     .join("")
     .trim();
   if (!content) {
-    throw Object.assign(new Error("Gemini no devolvió contenido."), { usage });
+    throw Object.assign(new Error("No hubo respuesta. Inténtalo otra vez."), { usage });
   }
   if (
     candidate?.finishReason === "MAX_TOKENS" &&
     !looksLikeCompleteJsonObject(content)
   ) {
     throw Object.assign(
-      new Error("Gemini cortó la respuesta (límite de tokens). Intenta de nuevo."),
+      new Error("La respuesta se cortó. Inténtalo otra vez."),
       { usage }
     );
   }

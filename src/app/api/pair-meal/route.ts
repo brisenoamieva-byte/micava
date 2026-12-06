@@ -160,21 +160,19 @@ async function callPairLlm(
   try {
     payload = JSON.parse(rawText) as KimiChatResponse;
   } catch {
-    return { ok: false, error: "Respuesta inválida de Kimi.", usage: null };
+    return { ok: false, error: "La respuesta no se pudo leer. Inténtalo otra vez.", usage: null };
   }
   const usage = parseKimiUsage(payload);
   if (!kimiRes.ok) {
     return {
       ok: false,
-      error:
-        payload.error?.message ||
-        `Kimi respondió ${kimiRes.status}. Revisa créditos o la API key.`,
+      error: "No se pudo completar. Inténtalo en un momento.",
       usage,
     };
   }
   const content = payload.choices?.[0]?.message?.content?.trim();
   if (!content) {
-    return { ok: false, error: "Kimi no devolvió contenido.", usage };
+    return { ok: false, error: "No hubo respuesta. Inténtalo otra vez.", usage };
   }
   return { ok: true, content, usage };
 }

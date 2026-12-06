@@ -548,7 +548,7 @@ export const en = {
     namePlaceholder: "e.g. Viña Alberdi",
     grapePlaceholder: "Tempranillo, molasses, agave…",
     agingPlaceholder: "Reserva, 12 months…",
-    pricePlaceholder: "Suggested by Kimi if available",
+    pricePlaceholder: "If a reference price is available",
     chooseSlot: "Pick a slot…",
     somethingWrong: "Something wrong?",
     correctionHelp:
@@ -572,7 +572,7 @@ export const en = {
     noPriceOnFicha: " · your card has no price",
     priceUpdatedTo: "Price updated to {price}",
     priceAlreadyWas: "Price was already {price}",
-    nothingToApply: "No AI values to apply.",
+    nothingToApply: "No values to apply.",
     savedOnCard: "Saved on your card",
     savedOnCardMany: "Saved on your card · {count} matching bottles",
     priceVerifyFailed: "Could not verify the price.",
@@ -647,7 +647,7 @@ export const en = {
     couldNotTellStory: "Couldn’t tell the story. Please try again.",
     researchBusy:
       "Things are busy right now. Wait a moment and try again.",
-    unexpectedFormat: "The AI returned an unexpected format. Try again.",
+    unexpectedFormat: "The reply came back in an unexpected format. Try again.",
     tooManyRequests: "Too many requests. Wait a moment and retry.",
     couldNotIdentify:
       "Couldn’t identify the wine with confidence. Complete or correct by hand.",

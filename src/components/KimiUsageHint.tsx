@@ -37,14 +37,7 @@ function formatTokens(n: number): string {
   return String(n);
 }
 
-function sliceLine(label: string, slice: ProviderSlice | undefined): string | null {
-  if (!slice || slice.calls <= 0) return null;
-  return `${label} ${formatTokens(slice.totalTokens)} · ~${formatUsd(slice.estimatedUsd)}`;
-}
-
-/**
- * Month-to-date AI spend for the signed-in user (Kimi + Gemini + total).
- */
+/** Month-to-date spend for the signed-in user. Totals only. */
 export function KimiUsageHint() {
   const { locale } = useLocale();
   const en = locale === "en";
@@ -73,45 +66,18 @@ export function KimiUsageHint() {
 
   if (!data || data.calls <= 0) return null;
 
-  const kimi = data.byProvider?.kimi;
-  const gemini = data.byProvider?.gemini;
   const totalUsd = data.total?.estimatedUsd ?? data.estimatedUsd;
   const totalTok = data.total?.totalTokens ?? data.totalTokens;
-
-  const parts = [
-    sliceLine("Kimi", kimi),
-    sliceLine("Gemini", gemini),
-  ].filter(Boolean);
-
   const title = [
-    en ? "Estimated AI use this month" : "Uso estimado de IA este mes",
-    kimi && kimi.calls > 0
-      ? `Kimi K2.6: ${formatTokens(kimi.totalTokens)} tok · ~${formatUsd(kimi.estimatedUsd)}`
-      : null,
-    gemini && gemini.calls > 0
-      ? `Gemini Flash-Lite: ${formatTokens(gemini.totalTokens)} tok · ~${formatUsd(gemini.estimatedUsd)}`
-      : null,
+    en ? "Estimated use this month" : "Uso estimado este mes",
     `Total: ${formatTokens(totalTok)} tok · ~${formatUsd(totalUsd)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].join("\n");
 
   return (
     <span title={title}>
-      {en ? "AI this month" : "IA este mes"}
-      {parts.length > 0 ? (
-        <>
-          {" · "}
-          {parts.join(" · ")}
-          {" · "}
-          Total ~{formatUsd(totalUsd)}
-        </>
-      ) : (
-        <>
-          {" · "}
-          {formatTokens(totalTok)} tok · ~{formatUsd(totalUsd)} USD
-        </>
-      )}
+      {en ? "This month" : "Este mes"}
+      {" · "}
+      {formatTokens(totalTok)} tok · ~{formatUsd(totalUsd)}
     </span>
   );
 }

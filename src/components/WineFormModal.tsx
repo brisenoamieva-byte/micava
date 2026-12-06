@@ -342,11 +342,7 @@ export function WineFormModal({
           throw new Error(t("scan.tooManyRequests"));
         }
         if (status >= 500) {
-          throw new Error(
-            msg.includes("Kimi") || msg.includes("API")
-              ? msg
-              : t("scan.serverScanError")
-          );
+          throw new Error(t("scan.serverScanError"));
         }
         throw new Error(msg);
       }

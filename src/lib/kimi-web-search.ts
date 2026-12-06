@@ -64,11 +64,11 @@ async function kimiRequest(
   try {
     payload = JSON.parse(rawText) as KimiChatResponse;
   } catch {
-    throw new Error(`Respuesta inválida de Kimi (${res.status}).`);
+    throw new Error("La respuesta no se pudo leer.");
   }
   if (!res.ok) {
     throw new Error(
-      payload.error?.message || `Kimi respondió ${res.status}.`
+      "No se pudo completar la búsqueda."
     );
   }
   return payload;
@@ -140,7 +140,7 @@ export async function kimiChatWithWebSearch(options: {
         return {
           content: null,
           usage,
-          error: "Kimi no devolvió mensaje en búsqueda web.",
+          error: "La búsqueda no devolvió un resultado.",
         };
       }
 
@@ -174,7 +174,7 @@ export async function kimiChatWithWebSearch(options: {
       return {
         content: null,
         usage,
-        error: "Kimi cerró la búsqueda sin texto final.",
+        error: "La búsqueda se cerró sin un resultado.",
       };
     }
 
@@ -199,11 +199,11 @@ export async function kimiChatWithWebSearch(options: {
       return {
         content: null,
         usage,
-        error: "Kimi no devolvió JSON tras forzar respuesta final.",
+        error: "La búsqueda no devolvió un resultado.",
       };
     }
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Error en búsqueda web Kimi.";
+    const msg = e instanceof Error ? e.message : "Error en la búsqueda.";
     return { content: null, usage, error: msg };
   }
 

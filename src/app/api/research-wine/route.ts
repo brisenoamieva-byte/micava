@@ -476,7 +476,7 @@ async function callStoryLlm(
     return {
       ok: false,
       status: 502,
-      error: "Respuesta inválida de Kimi.",
+      error: "La respuesta no se pudo leer. Inténtalo otra vez.",
       detail: rawText.slice(0, 200),
       usage: null,
     };
@@ -488,9 +488,8 @@ async function callStoryLlm(
     return {
       ok: false,
       status: 502,
-      error:
-        payload.error?.message ||
-        `Kimi respondió ${kimiRes.status}. Revisa créditos o la API key.`,
+      error: "No se pudo completar. Inténtalo en un momento.",
+      detail: payload.error?.message,
       usage,
     };
   }
@@ -500,7 +499,7 @@ async function callStoryLlm(
     return {
       ok: false,
       status: 502,
-      error: "Kimi no devolvió contenido.",
+      error: "No hubo respuesta. Inténtalo otra vez.",
       usage,
     };
   }
@@ -874,8 +873,8 @@ export async function POST(request: Request) {
       {
         error: busy
           ? locale === "en"
-            ? "The story model is busy right now. Try again in a moment."
-            : "El modelo de historia está saturado ahora. Reintenta en un momento."
+            ? "The story can't be told right now. Try again in a moment."
+            : "No se pudo contar la historia ahora. Reintenta en un momento."
           : storyCall.error,
         detail: storyCall.detail,
       },

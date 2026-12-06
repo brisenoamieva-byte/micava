@@ -241,19 +241,19 @@ async function visionIdentify(
     try {
       payload = JSON.parse(rawText) as KimiChatResponse;
     } catch {
-      throw new Error("Respuesta inválida de Kimi (visión).");
+      throw new Error("No se pudo leer la etiqueta. Inténtalo otra vez.");
     }
     usage = parseKimiUsage(payload);
     if (!kimiRes.ok) {
       throw Object.assign(
-        new Error(payload.error?.message || `Kimi visión ${kimiRes.status}.`),
+        new Error("No se pudo leer la etiqueta. Inténtalo otra vez."),
         { usage }
       );
     }
 
     const kimiContent = payload.choices?.[0]?.message?.content?.trim();
     if (!kimiContent) {
-      throw Object.assign(new Error("Kimi no devolvió contenido (visión)."), {
+      throw Object.assign(new Error("No se pudo leer la etiqueta. Inténtalo otra vez."), {
         usage,
       });
     }

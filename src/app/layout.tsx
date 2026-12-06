@@ -36,12 +36,22 @@ export const metadata: Metadata = {
     description:
       "Scan the label, ask for the story, and build the map of your cellar. Free.",
     url: "https://cavatale.com",
+    images: [
+      {
+        url: "/og.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Cavatale",
+        type: "image/jpeg",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Cavatale — Scan the label. Ask for the story.",
     description:
       "Scan the label, ask for the story, and build the map of your cellar. Free.",
+    images: ["/og.jpg"],
   },
   appleWebApp: {
     capable: true,

@@ -60,7 +60,7 @@ const mark = await sharp(data, {
 
 const svg = Buffer.from(`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
   <text x="620" y="250" font-family="Georgia, 'Times New Roman', serif" font-size="84" font-weight="700" fill="#7A1929">Cavatale</text>
-  <text x="620" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="40" fill="#1C1416">El mapa de tu cava</text>
+  <text x="620" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="36" fill="#1C1416">Qué decir del vino en la mesa.</text>
   <text x="620" y="400" font-family="Georgia, 'Times New Roman', serif" font-size="28" fill="#8C6239">cavatale.com</text>
 </svg>`);
 

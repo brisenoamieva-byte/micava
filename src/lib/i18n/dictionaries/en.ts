@@ -53,8 +53,8 @@ export const en = {
     openMyCellar: "Open my cellar",
     haveAccount: "I already have an account",
     bottlesValue: "{bottles} bottles · {value}",
-    heroTitle: "Scan the label. Ask for the story.",
-    hero: "Build the map of your cellar.",
+    heroTitle: "What to say about the wine at the table.",
+    hero: "Scan the label. Ask for the story.",
     howTitle: "How it works",
     howHeadline: "Scan → story → map.",
     howLead:

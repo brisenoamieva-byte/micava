@@ -43,8 +43,8 @@ export const es = {
     openMyCellar: "Abrir mi cava",
     haveAccount: "Ya tengo cuenta",
     bottlesValue: "{bottles} botellas · {value}",
-    heroTitle: "Escanea la etiqueta. Pide la historia.",
-    hero: "Arma el mapa de tu cava.",
+    heroTitle: "Qué decir del vino en la mesa.",
+    hero: "Escanea la etiqueta. Pide la historia.",
     howTitle: "Cómo funciona",
     howHeadline: "Escanea → historia → mapa.",
     howLead:

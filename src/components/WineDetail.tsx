@@ -12,7 +12,8 @@ import {
 import { resolveLabelImageUrl } from "@/lib/label-image";
 import { resolvePairingsForWine } from "@/lib/pairings";
 import { confidenceLabel, formatCheckedAt } from "@/lib/rating-verify";
-import { formatCavataleRating, formatPrice, resolvePriceCurrency, typeAccent } from "@/lib/wines";
+import { formatCavataleRating, resolvePriceCurrency, typeAccent } from "@/lib/wines";
+import { useMoney } from "@/lib/money-provider";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
 import { computeDrinkWindow, drinkStatus } from "@/lib/drink-window";
 import {
@@ -80,6 +81,7 @@ export function WineDetail({
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
+  const { format, original } = useMoney();
   const [shareHint, setShareHint] = useState<string | null>(null);
   const [kimiLoading, setKimiLoading] = useState(false);
   const [kimiError, setKimiError] = useState("");
@@ -191,7 +193,7 @@ export function WineDetail({
       label: t("wine.purchasePrice"),
       value:
         wine.purchasePrice != null
-          ? formatPrice(wine.purchasePrice, wine.priceCurrency)
+          ? format(wine.purchasePrice, "MXN")
           : "—",
     },
     {
@@ -210,7 +212,7 @@ export function WineDetail({
 
     const parts: string[] = [];
     if (fields.price && wine.kimiPrice != null) {
-      const fmt = formatPrice(wine.kimiPrice, wine.kimiPriceCurrency);
+      const fmt = format(wine.kimiPrice, wine.kimiPriceCurrency);
       parts.push(
         wine.price === wine.kimiPrice &&
           resolvePriceCurrency(wine.priceCurrency) ===
@@ -315,7 +317,7 @@ export function WineDetail({
             : null;
       setApplyHint(
         [
-          formatPrice(payload.amount, currency),
+          format(payload.amount, currency),
           sourceLabel,
           confidence ? confidenceLabel[confidence] : null,
         ]
@@ -655,7 +657,10 @@ export function WineDetail({
         ) : null}
         {wine.price != null ? (
           <span className="text-xs text-ink-soft">
-            {formatPrice(wine.price, wine.priceCurrency)}
+            {format(wine.price, wine.priceCurrency)}
+            {original(wine.price, wine.priceCurrency) ? (
+              <span> · {original(wine.price, wine.priceCurrency)}</span>
+            ) : null}
           </span>
         ) : null}
         <DrinkWindowBadge wine={wine} size="md" />
@@ -966,7 +971,7 @@ export function WineDetail({
                 <p className="text-sm text-ink-soft">
                   {t("wine.priceMatchesFicha")}
                   {wine.kimiPrice != null
-                    ? ` · ${formatPrice(wine.kimiPrice, wine.kimiPriceCurrency)}`
+                    ? ` · ${format(wine.kimiPrice, wine.kimiPriceCurrency)}`
                     : ""}
                   .
                 </p>
@@ -978,12 +983,12 @@ export function WineDetail({
                         {t("wine.estimatedPrice")}
                       </p>
                       <p className="mt-1 text-sm text-ink">
-                        {formatPrice(wine.kimiPrice, wine.kimiPriceCurrency)}
+                        {format(wine.kimiPrice, wine.kimiPriceCurrency)}
                         <span className="text-ink-soft">
                           {wine.price == null
                             ? t("wine.noPriceOnFicha")
                             : t("wine.yourPrice", {
-                                price: formatPrice(
+                                price: format(
                                   wine.price,
                                   wine.priceCurrency
                                 ),
@@ -994,7 +999,7 @@ export function WineDetail({
                   ) : (
                     <p className="text-sm text-ink-soft">
                       {t("wine.priceOnFicha", {
-                        price: formatPrice(wine.price, wine.priceCurrency),
+                        price: format(wine.price, wine.priceCurrency),
                       })}
                     </p>
                   )}
@@ -1011,7 +1016,7 @@ export function WineDetail({
               ) : (
                 <p className="text-sm text-ink-soft">
                   {wine.price != null
-                    ? formatPrice(wine.price, wine.priceCurrency)
+                    ? format(wine.price, wine.priceCurrency)
                     : "—"}
                 </p>
               )}

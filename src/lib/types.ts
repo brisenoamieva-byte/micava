@@ -125,6 +125,8 @@ export type WineDraft = {
   vintage: number | null;
   vivino: number | null;
   price: number | null;
+  /** ISO currency of `price` while the form is open. Null legacy prices are MXN. */
+  priceCurrency?: string | null;
   purchasePrice: number | null;
   cellarId: string | null;
   location: string; // "11F" | "abajo" | ""

@@ -15,10 +15,10 @@ import { drinkStatus, DRINK_STATUS_ORDER } from "@/lib/drink-window";
 import type { Filters, SortOption, Wine } from "@/lib/types";
 import { grapesInCellar } from "@/lib/grapes";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
+import { useMoney } from "@/lib/money-provider";
 import {
   countryDisplayName,
   countryFlagEmoji,
-  formatPrice,
   uniqueSorted,
   winesForFacet,
 } from "@/lib/wines";
@@ -33,9 +33,11 @@ type Props = {
 const fieldClass =
   "w-full min-h-[44px] rounded-[10px] border border-[rgba(20,18,16,0.1)] bg-[rgba(255,252,247,0.65)] px-3 py-2.5 outline-none transition focus:border-[rgba(122,36,48,0.45)]";
 
-function niceCeil(n: number): number {
-  if (n <= 500) return 500;
-  return Math.ceil(n / 100) * 100;
+function priceScale(maxRaw: number): { step: number; pad: number } {
+  if (maxRaw <= 80) return { step: 5, pad: 5 };
+  if (maxRaw <= 200) return { step: 10, pad: 10 };
+  if (maxRaw <= 800) return { step: 25, pad: 50 };
+  return { step: 50, pad: 100 };
 }
 
 function scoreBounds(
@@ -151,6 +153,7 @@ function ScoreRangeTitle({ name }: { name: string }) {
 
 export function FiltersBar({ filters, onChange, total, wines }: Props) {
   const t = useT();
+  const { format, priceOf } = useMoney();
   const { dict, locale } = useLocale();
   /** Collapsed by default under xl (mapa/lista móvil); always expanded on desktop. */
   const [moreOpen, setMoreOpen] = useState(false);
@@ -167,20 +170,20 @@ export function FiltersBar({ filters, onChange, total, wines }: Props) {
   );
 
   const forCountry = useMemo(
-    () => winesForFacet(wines, filters, ["country"]),
-    [wines, filters]
+    () => winesForFacet(wines, filters, ["country"], priceOf),
+    [wines, filters, priceOf]
   );
   const forType = useMemo(
-    () => winesForFacet(wines, filters, ["type"]),
-    [wines, filters]
+    () => winesForFacet(wines, filters, ["type"], priceOf),
+    [wines, filters, priceOf]
   );
   const forGrape = useMemo(
-    () => winesForFacet(wines, filters, ["grape"]),
-    [wines, filters]
+    () => winesForFacet(wines, filters, ["grape"], priceOf),
+    [wines, filters, priceOf]
   );
   const forMoment = useMemo(
-    () => winesForFacet(wines, filters, ["drinkMoment"]),
-    [wines, filters]
+    () => winesForFacet(wines, filters, ["drinkMoment"], priceOf),
+    [wines, filters, priceOf]
   );
 
   const countries = useMemo(
@@ -211,18 +214,17 @@ export function FiltersBar({ filters, onChange, total, wines }: Props) {
 
   const priceBounds = useMemo(() => {
     const prices = wines
-      .map((w) => w.price)
+      .map((w) => priceOf(w))
       .filter((p): p is number => p != null && p > 0);
-    const min = prices.length ? Math.min(...prices) : 200;
-    const maxRaw = prices.length ? Math.max(...prices) : 2000;
-    const max = niceCeil(Math.max(maxRaw, 500));
-    const step = max > 1000 ? 50 : 25;
+    const min = prices.length ? Math.min(...prices) : 10;
+    const maxRaw = prices.length ? Math.max(...prices) : 80;
+    const scale = priceScale(maxRaw);
     return {
-      min: Math.max(100, Math.floor(min / 50) * 50),
-      max,
-      step,
+      min: Math.max(0, Math.floor(min / scale.step) * scale.step),
+      max: Math.max(scale.pad, Math.ceil(maxRaw / scale.pad) * scale.pad),
+      step: scale.step,
     };
-  }, [wines]);
+  }, [wines, priceOf]);
 
   const cavataleBounds = useMemo(
     () =>
@@ -290,7 +292,7 @@ export function FiltersBar({ filters, onChange, total, wines }: Props) {
 
   const priceLabel = priceUnfiltered
     ? anyLabel
-    : `${formatPrice(minValue)} – ${formatPrice(maxValue)}${atPriceCeil ? "+" : ""}`;
+    : `${format(minValue)} – ${format(maxValue)}${atPriceCeil ? "+" : ""}`;
 
   const cavataleLabel = cavataleUnfiltered
     ? anyLabel
@@ -532,7 +534,7 @@ export function FiltersBar({ filters, onChange, total, wines }: Props) {
               maxValue={maxValue}
               step={priceBounds.step}
               displayLabel={priceLabel}
-              formatBound={formatPrice}
+              formatBound={format}
               maxBoundSuffix="+"
               onMin={onMinPriceSlide}
               onMax={onMaxPriceSlide}

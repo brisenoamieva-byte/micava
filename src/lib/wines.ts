@@ -198,8 +198,16 @@ function compareNullable(
   return direction === "asc" ? a - b : b - a;
 }
 
-export function sortWines(list: Wine[], sort: SortOption): Wine[] {
+export type PriceOf = (wine: Wine) => number | null;
+
+export function sortWines(
+  list: Wine[],
+  sort: SortOption,
+  priceOf?: PriceOf
+): Wine[] {
   if (sort === "default") return list;
+
+  const amount = (wine: Wine) => (priceOf ? priceOf(wine) : wine.price);
 
   const copy = [...list];
   copy.sort((a, b) => {
@@ -207,14 +215,18 @@ export function sortWines(list: Wine[], sort: SortOption): Wine[] {
       return compareNullable(a.cavataleRating, b.cavataleRating, "desc");
     if (sort === "cavatale-asc")
       return compareNullable(a.cavataleRating, b.cavataleRating, "asc");
-    if (sort === "price-desc") return compareNullable(a.price, b.price, "desc");
-    if (sort === "price-asc") return compareNullable(a.price, b.price, "asc");
+    if (sort === "price-desc") return compareNullable(amount(a), amount(b), "desc");
+    if (sort === "price-asc") return compareNullable(amount(a), amount(b), "asc");
     return 0;
   });
   return copy;
 }
 
-export function filterWines(list: Wine[], filters: Filters): Wine[] {
+export function filterWines(
+  list: Wine[],
+  filters: Filters,
+  priceOf?: PriceOf
+): Wine[] {
   const q = filters.query.trim().toLowerCase();
 
   const filtered = list.filter((w) => {
@@ -233,9 +245,10 @@ export function filterWines(list: Wine[], filters: Filters): Wine[] {
       (w.cavataleRating == null || w.cavataleRating > filters.maxCavatale)
     )
       return false;
-    if (filters.minPrice != null && (w.price == null || w.price < filters.minPrice))
+    const price = priceOf ? priceOf(w) : w.price;
+    if (filters.minPrice != null && (price == null || price < filters.minPrice))
       return false;
-    if (filters.maxPrice != null && (w.price == null || w.price > filters.maxPrice))
+    if (filters.maxPrice != null && (price == null || price > filters.maxPrice))
       return false;
 
     if (!q) return true;
@@ -257,14 +270,15 @@ export function filterWines(list: Wine[], filters: Filters): Wine[] {
     return hay.includes(q);
   });
 
-  return sortWines(filtered, filters.sort);
+  return sortWines(filtered, filters.sort, priceOf);
 }
 
 /** Wines matching all filters except the omitted facet keys (for cascading option lists). */
 export function winesForFacet(
   list: Wine[],
   filters: Filters,
-  omit: Array<"country" | "type" | "grape" | "drinkMoment">
+  omit: Array<"country" | "type" | "grape" | "drinkMoment">,
+  priceOf?: PriceOf
 ): Wine[] {
   const next: Filters = {
     ...filters,
@@ -274,7 +288,7 @@ export function winesForFacet(
     grape: omit.includes("grape") ? "" : filters.grape,
     drinkMoment: omit.includes("drinkMoment") ? "" : filters.drinkMoment,
   };
-  return filterWines(list, next);
+  return filterWines(list, next, priceOf);
 }
 
 export {

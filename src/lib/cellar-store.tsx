@@ -246,7 +246,7 @@ function draftToWine(draft: WineDraft, id: string, existing?: Wine): Wine {
     cavataleParts: existing?.cavataleParts ?? null,
     cavataleEvidence: existing?.cavataleEvidence ?? null,
     price: draft.price,
-    priceCurrency: existing?.priceCurrency ?? null,
+    priceCurrency: draft.priceCurrency ?? existing?.priceCurrency ?? null,
     purchasePrice:
       draft.purchasePrice !== undefined
         ? draft.purchasePrice
@@ -372,6 +372,7 @@ export function wineToDraft(wine: Wine): WineDraft {
     vintage: wine.vintage,
     vivino: wine.vivino,
     price: wine.price,
+    priceCurrency: wine.priceCurrency ?? "MXN",
     purchasePrice: wine.purchasePrice,
     cellarId: wine.cellarId,
     location: wine.slot ?? "",

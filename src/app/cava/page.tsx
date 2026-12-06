@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CellarMap } from "@/components/CellarMap";
 import { CellarQuickActions } from "@/components/CellarQuickActions";
@@ -30,6 +31,7 @@ import { useCellar, wineToDraft } from "@/lib/cellar-store";
 import { useAuth } from "@/lib/auth-store";
 import { downloadWinesXlsx } from "@/lib/export-cellar";
 import { useT, useLocale } from "@/lib/i18n";
+import { useMoney } from "@/lib/money-provider";
 import { uploadLabelImage } from "@/lib/label-image";
 import { uniqueWinesByIdentity } from "@/lib/analytics";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -104,6 +106,7 @@ export default function CavaPage() {
   const { signOut, user, configured, ready: authReady } = useAuth();
   const t = useT();
   const { locale } = useLocale();
+  const { priceOf, display } = useMoney();
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -281,7 +284,20 @@ export default function CavaPage() {
     }
   }, [wines, selectedId]);
 
-  const visible = useMemo(() => filterWines(wines, filters), [wines, filters]);
+  const visible = useMemo(
+    () => filterWines(wines, filters, priceOf),
+    [wines, filters, priceOf]
+  );
+  const priceDisplayRef = useRef(display);
+  useEffect(() => {
+    if (priceDisplayRef.current === display) return;
+    priceDisplayRef.current = display;
+    setFilters((prev) =>
+      prev.minPrice == null && prev.maxPrice == null
+        ? prev
+        : { ...prev, minPrice: null, maxPrice: null }
+    );
+  }, [display]);
   const highlightedIds = useMemo(
     () => new Set(visible.map((w) => w.id)),
     [visible]
@@ -1033,6 +1049,7 @@ export default function CavaPage() {
               >
                 {t("cava.pulse")}
               </button>
+              <CurrencySwitcher />
               <LanguageSwitcher compact />
               <details ref={moreMenuRef} className="relative">
                 <summary className="flex min-h-[40px] cursor-pointer list-none items-center px-1 text-sm underline-offset-2 hover:text-ink hover:underline [&::-webkit-details-marker]:hidden">

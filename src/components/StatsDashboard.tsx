@@ -11,6 +11,7 @@ import {
   type DrinkStatus,
 } from "@/lib/drink-window";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
+import { useMoney } from "@/lib/money-provider";
 import {
   cellarValueSnapshot,
   winesNeedingPriceRefresh,
@@ -18,7 +19,6 @@ import {
 import {
   countryDisplayName,
   formatCavataleRating,
-  formatPrice,
 } from "@/lib/wines";
 
 type MarketRefreshProgress = {
@@ -64,15 +64,19 @@ export function StatsDashboard({
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
+  const { format, toDisplay, display } = useMoney();
   const insights = useMemo(
-    () => buildInsights(wines, cellars, history),
-    [wines, cellars, history]
+    () => buildInsights(wines, cellars, history, { display, toDisplay }),
+    [wines, cellars, history, display, toDisplay]
   );
   const missingVintage = useMemo(() => {
     return uniqueWinesByIdentity(wines).filter((w) => w.vintage == null);
   }, [wines]);
   const byMoment = useMemo(() => groupWinesByDrinkStatus(wines), [wines]);
-  const valueSnap = useMemo(() => cellarValueSnapshot(wines), [wines]);
+  const valueSnap = useMemo(
+    () => cellarValueSnapshot(wines, toDisplay),
+    [wines, toDisplay]
+  );
   const priceTargets = useMemo(
     () => winesNeedingPriceRefresh(wines, 5),
     [wines]
@@ -322,7 +326,7 @@ export function StatsDashboard({
           />
           <KpiQuiet
             label={t("stats.refValue")}
-            value={formatPrice(valueSnap.inventoryValue)}
+            value={format(valueSnap.inventoryValue)}
             hint={
               valueSnap.pricedCount > 0
                 ? t("stats.valuePriced", { count: valueSnap.pricedCount })
@@ -362,7 +366,7 @@ export function StatsDashboard({
             </p>
             <p className="display mt-1 text-2xl text-ink">
               {valueSnap.purchaseCount > 0
-                ? formatPrice(valueSnap.purchaseTotal)
+                ? format(valueSnap.purchaseTotal)
                 : "—"}
             </p>
             <p className="mt-0.5 text-[11px] text-ink-soft">
@@ -379,9 +383,9 @@ export function StatsDashboard({
             </p>
             <p className="display mt-1 text-2xl text-ink">
               {valueSnap.kimiPricedCount > 0
-                ? formatPrice(valueSnap.kimiRefValue)
+                ? format(valueSnap.kimiRefValue)
                 : valueSnap.pricedCount > 0
-                  ? formatPrice(valueSnap.inventoryValue)
+                  ? format(valueSnap.inventoryValue)
                   : "—"}
             </p>
           </div>
@@ -402,7 +406,7 @@ export function StatsDashboard({
               ].join(" ")}
             >
               {valueSnap.purchaseGainCount > 0
-                ? formatPrice(valueSnap.purchaseGainDelta)
+                ? format(valueSnap.purchaseGainDelta)
                 : "—"}
             </p>
             {valueSnap.purchaseGainCount > 0 ? (
@@ -418,7 +422,7 @@ export function StatsDashboard({
               {t("stats.inventoryValue")}
             </p>
             <p className="display mt-1 text-xl text-ink">
-              {formatPrice(valueSnap.inventoryValue)}
+              {format(valueSnap.inventoryValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-ink-soft">
               {valueSnap.pricedCount > 0
@@ -432,7 +436,7 @@ export function StatsDashboard({
             </p>
             <p className="display mt-1 text-xl text-ink">
               {valueSnap.vsMarketCount > 0
-                ? formatPrice(valueSnap.vsMarketDelta)
+                ? format(valueSnap.vsMarketDelta)
                 : "—"}
             </p>
             {valueSnap.vsMarketCount > 0 && t("stats.vsMarketHint") ? (
@@ -523,7 +527,7 @@ export function StatsDashboard({
                     </div>
                   </div>
                   <span className="hidden text-right text-xs text-ink-soft sm:block">
-                    {formatPrice(c.value)}
+                    {format(c.value)}
                   </span>
                 </button>
               );
@@ -653,7 +657,7 @@ export function StatsDashboard({
           <RankList
             title={t("stats.topValueWine")}
             wines={insights.topByPriceWine}
-            metric={(w) => formatPrice(w.price, w.priceCurrency)}
+            metric={(w) => format(w.price, w.priceCurrency)}
             onSelect={onSelectWine}
           />
         ) : null}
@@ -673,7 +677,7 @@ export function StatsDashboard({
           <RankList
             title={t("stats.topValueSpirit")}
             wines={insights.topByPriceSpirit}
-            metric={(w) => formatPrice(w.price, w.priceCurrency)}
+            metric={(w) => format(w.price, w.priceCurrency)}
             onSelect={onSelectWine}
           />
         ) : null}
@@ -994,6 +998,7 @@ function DrilldownList({
   subtitle: (w: Wine) => string;
 }) {
   const t = useT();
+  const { format } = useMoney();
   return (
     <div className="mt-5 border-t border-[var(--line)] pt-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -1031,7 +1036,7 @@ function DrilldownList({
                   ? `${t("wine.rating")} ${formatCavataleRating(w.cavataleRating)}`
                   : "—"}
                 <span className="mt-0.5 block font-normal text-ink-soft">
-                  {formatPrice(w.price, w.priceCurrency)}
+                  {format(w.price, w.priceCurrency)}
                 </span>
               </span>
             </button>
@@ -1216,7 +1221,11 @@ function BandBlock({
       label === "priceUpTo400" ||
       label === "price401to600" ||
       label === "price601to900" ||
-      label === "priceOver900"
+      label === "priceOver900" ||
+      label === "priceUsdUpTo25" ||
+      label === "priceUsd26to40" ||
+      label === "priceUsd41to70" ||
+      label === "priceUsdOver70"
     ) {
       return t(`stats.${label}`);
     }

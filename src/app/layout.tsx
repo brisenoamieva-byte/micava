@@ -3,6 +3,7 @@ import { Literata, Nunito } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-store";
 import { CellarProvider } from "@/lib/cellar-store";
 import { LocaleProvider } from "@/lib/i18n";
+import { MoneyProvider } from "@/lib/money-provider";
 import { PasswordRecoveryRedirect } from "@/components/PasswordRecoveryRedirect";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
@@ -101,6 +102,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full antialiased">
         <LocaleProvider>
+          <MoneyProvider>
           <AuthProvider>
             <CellarProvider>
               <PasswordRecoveryRedirect />
@@ -108,6 +110,7 @@ export default function RootLayout({
               <PwaRegister />
             </CellarProvider>
           </AuthProvider>
+          </MoneyProvider>
         </LocaleProvider>
       </body>
     </html>

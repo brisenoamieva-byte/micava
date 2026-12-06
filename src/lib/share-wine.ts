@@ -1,5 +1,6 @@
 import type { Wine } from "@/lib/types";
-import { formatPrice, formatCavataleRating } from "@/lib/wines";
+import { formatCavataleRating } from "@/lib/wines";
+import { formatAsDisplay } from "@/lib/money";
 
 export const CAVATALE_URL = "https://cavatale.com";
 export const CAVATALE_REGISTRO_URL = `${CAVATALE_URL}/registro`;
@@ -84,8 +85,8 @@ export function buildWineShareText(
 
   const ratingLine =
     wine.cavataleRating != null
-      ? `Cavatale ${formatCavataleRating(wine.cavataleRating)} · ${formatPrice(wine.price, wine.priceCurrency)}`
-      : formatPrice(wine.price, wine.priceCurrency);
+      ? `Cavatale ${formatCavataleRating(wine.cavataleRating)} · ${formatAsDisplay(wine.price, wine.priceCurrency)}`
+      : formatAsDisplay(wine.price, wine.priceCurrency);
 
   const en = uiLocale(locale) === "en";
   const lines = [

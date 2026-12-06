@@ -11,10 +11,10 @@ import type { Wine } from "@/lib/types";
 import { CountryFlag } from "@/components/CountryFlag";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
 import { useLocale, useT } from "@/lib/i18n";
+import { useMoney } from "@/lib/money-provider";
 import {
   countryDisplayName,
   formatCavataleRating,
-  formatPrice,
   typeAccent,
 } from "@/lib/wines";
 
@@ -47,6 +47,7 @@ export function WineList({
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
+  const { format } = useMoney();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [windowRange, setWindowRange] = useState({ start: 0, end: 60 });
 
@@ -199,7 +200,7 @@ export function WineList({
                       : "—"}
                   </span>
                   <span className="block">
-                    {formatPrice(wine.price, wine.priceCurrency)}
+                    {format(wine.price, wine.priceCurrency)}
                   </span>
                 </span>
               </button>

@@ -1,14 +1,17 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { LandingProductPreview } from "@/components/LandingProductPreview";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuth } from "@/lib/auth-store";
 import { useCellar } from "@/lib/cellar-store";
 import { useT } from "@/lib/i18n";
-import { cellarStats, formatPrice } from "@/lib/wines";
+import { useMoney } from "@/lib/money-provider";
+import { cellarStats } from "@/lib/wines";
 
 const CONTACT_EMAIL = "brisenoamieva@gmail.com";
 const INSTAGRAM_URL = "https://www.instagram.com/cavatale_com/";
@@ -17,7 +20,12 @@ export default function HomePage() {
   const t = useT();
   const { user, ready } = useAuth();
   const { wines } = useCellar();
+  const { format, priceOf } = useMoney();
   const stats = cellarStats(wines);
+  const cellarValue = useMemo(
+    () => wines.reduce((sum, wine) => sum + (priceOf(wine) ?? 0), 0),
+    [wines, priceOf]
+  );
   const loggedIn = Boolean(user);
 
   const steps = [
@@ -47,6 +55,7 @@ export default function HomePage() {
         <header className="fade-up flex min-w-0 items-center justify-between gap-3">
           <BrandMark size="md" className="min-w-0" />
           <div className="flex shrink-0 items-center gap-2">
+            <CurrencySwitcher />
             <div className="max-sm:hidden">
               <LanguageSwitcher compact />
             </div>
@@ -100,7 +109,7 @@ export default function HomePage() {
                   <p className="text-sm text-[#4f4a43]">
                     {t("landing.bottlesValue", {
                       bottles: stats.bottles,
-                      value: formatPrice(stats.value),
+                      value: format(cellarValue),
                     })}
                   </p>
                 )}
@@ -184,6 +193,9 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="sm:hidden">
               <LanguageSwitcher compact />
+            </div>
+            <div className="sm:hidden">
+              <CurrencySwitcher />
             </div>
             <a
               href={INSTAGRAM_URL}

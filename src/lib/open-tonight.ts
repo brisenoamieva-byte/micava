@@ -240,7 +240,10 @@ export function rankOpenTonight(
 }
 
 /** Cellar reference value + purchase vs market signal. */
-export function cellarValueSnapshot(wines: Wine[]): {
+export function cellarValueSnapshot(
+  wines: Wine[],
+  toDisplay?: (amount: number, currency: string | null | undefined) => number
+): {
   inventoryValue: number;
   pricedCount: number;
   kimiRefValue: number;
@@ -269,25 +272,35 @@ export function cellarValueSnapshot(wines: Wine[]): {
   let purchaseGainDelta = 0;
   let purchaseGainCount = 0;
 
+  const show = (amount: number, currency: string | null | undefined) =>
+    toDisplay ? toDisplay(amount, currency) : amount;
+
   for (const w of wines) {
     if (w.price != null) {
-      inventoryValue += w.price;
+      inventoryValue += show(w.price, w.priceCurrency);
       pricedCount += 1;
     }
     if (w.kimiPrice != null) {
-      kimiRefValue += w.kimiPrice;
+      kimiRefValue += show(w.kimiPrice, w.kimiPriceCurrency);
       kimiPricedCount += 1;
     }
     if (w.price != null && w.kimiPrice != null) {
-      vsMarketDelta += w.kimiPrice - w.price;
+      vsMarketDelta +=
+        show(w.kimiPrice, w.kimiPriceCurrency) - show(w.price, w.priceCurrency);
       vsMarketCount += 1;
     }
     if (w.purchasePrice != null) {
-      purchaseTotal += w.purchasePrice;
+      const paid = show(w.purchasePrice, "MXN");
+      purchaseTotal += paid;
       purchaseCount += 1;
-      const market = w.kimiPrice ?? w.price;
+      const market =
+        w.kimiPrice != null
+          ? show(w.kimiPrice, w.kimiPriceCurrency)
+          : w.price != null
+            ? show(w.price, w.priceCurrency)
+            : null;
       if (market != null) {
-        purchaseGainDelta += market - w.purchasePrice;
+        purchaseGainDelta += market - paid;
         purchaseGainCount += 1;
       }
     }

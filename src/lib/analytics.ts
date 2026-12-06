@@ -115,14 +115,15 @@ export function uniqueWinesByIdentity(wines: Wine[]): Wine[] {
 
 function groupCount(
   items: Wine[],
-  keyFn: (w: Wine) => string
+  keyFn: (w: Wine) => string,
+  valueOf: (w: Wine) => number = (w) => w.price ?? 0
 ): NamedCount[] {
   const map = new Map<string, { count: number; value: number }>();
   for (const w of items) {
     const key = keyFn(w) || "__none__";
     const cur = map.get(key) ?? { count: 0, value: 0 };
     cur.count += 1;
-    cur.value += w.price ?? 0;
+    cur.value += valueOf(w);
     map.set(key, cur);
   }
   const total = items.length || 1;
@@ -196,12 +197,20 @@ function buildReplenish(
 export function buildInsights(
   wines: Wine[],
   cellars: CellarUnit[] = [],
-  history: CellarLogEntry[] = []
+  history: CellarLogEntry[] = [],
+  money?: {
+    display: "USD" | "MXN";
+    toDisplay: (amount: number, currency: string | null | undefined) => number;
+  }
 ): CellarInsights {
-  const withPrice = wines.filter((w) => w.price != null);
+  const shownPrice = (w: Wine): number | null => {
+    if (w.price == null) return null;
+    return money ? money.toDisplay(w.price, w.priceCurrency) : w.price;
+  };
+  const withPrice = wines.filter((w) => shownPrice(w) != null);
   const withCavatale = wines.filter((w) => w.cavataleRating != null);
   const withQuality = wines.filter((w) => qualityScore(w) != null);
-  const value = sum(withPrice.map((w) => w.price ?? 0));
+  const value = sum(withPrice.map((w) => shownPrice(w) ?? 0));
 
   const units =
     cellars.length > 0
@@ -247,14 +256,22 @@ export function buildInsights(
     };
   });
 
-  const priceDefs = [
-    { label: "priceUpTo400", test: (p: number) => p <= 400 },
-    { label: "price401to600", test: (p: number) => p > 400 && p <= 600 },
-    { label: "price601to900", test: (p: number) => p > 600 && p <= 900 },
-    { label: "priceOver900", test: (p: number) => p > 900 },
-  ];
+  const priceDefs =
+    money?.display === "USD"
+      ? [
+          { label: "priceUsdUpTo25", test: (p: number) => p <= 25 },
+          { label: "priceUsd26to40", test: (p: number) => p > 25 && p <= 40 },
+          { label: "priceUsd41to70", test: (p: number) => p > 40 && p <= 70 },
+          { label: "priceUsdOver70", test: (p: number) => p > 70 },
+        ]
+      : [
+          { label: "priceUpTo400", test: (p: number) => p <= 400 },
+          { label: "price401to600", test: (p: number) => p > 400 && p <= 600 },
+          { label: "price601to900", test: (p: number) => p > 600 && p <= 900 },
+          { label: "priceOver900", test: (p: number) => p > 900 },
+        ];
   const priceBands: BandCount[] = priceDefs.map((b) => {
-    const count = withPrice.filter((w) => b.test(w.price ?? 0)).length;
+    const count = withPrice.filter((w) => b.test(shownPrice(w) ?? 0)).length;
     return {
       label: b.label,
       count,
@@ -279,14 +296,14 @@ export function buildInsights(
       .sort(
         (a, b) =>
           (qualityScore(b) ?? 0) - (qualityScore(a) ?? 0) ||
-          (b.price ?? 0) - (a.price ?? 0)
+          (shownPrice(b) ?? 0) - (shownPrice(a) ?? 0)
       )
       .slice(0, 5);
   }
 
   function topPrice(pool: Wine[]): Wine[] {
-    return uniqueWinesByIdentity(pool.filter((w) => w.price != null))
-      .sort((a, b) => (b.price ?? 0) - (a.price ?? 0))
+    return uniqueWinesByIdentity(pool.filter((w) => shownPrice(w) != null))
+      .sort((a, b) => (shownPrice(b) ?? 0) - (shownPrice(a) ?? 0))
       .slice(0, 5);
   }
 
@@ -320,9 +337,9 @@ export function buildInsights(
     totalSlots,
     occupancyLabel,
     unitCount: units.length,
-    byCountry: groupCount(wines, (w) => w.country),
-    byType: groupCount(wines, (w) => w.type),
-    byRegion: groupCount(wines, (w) => w.region).slice(0, 8),
+    byCountry: groupCount(wines, (w) => w.country, (w) => shownPrice(w) ?? 0),
+    byType: groupCount(wines, (w) => w.type, (w) => shownPrice(w) ?? 0),
+    byRegion: groupCount(wines, (w) => w.region, (w) => shownPrice(w) ?? 0).slice(0, 8),
     cavataleBands,
     vivinoBands: cavataleBands,
     priceBands,

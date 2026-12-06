@@ -5,7 +5,6 @@ import type { Wine, WineDraft } from "@/lib/types";
 import {
   countryDisplayName,
   countryFlagEmoji,
-  formatPrice,
   formatCavataleRating,
   getEmptySlots,
   getWineBySlot,
@@ -28,7 +27,8 @@ import {
 } from "@/lib/scan-label";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
-import { clientCountryCodeHint } from "@/lib/market-geo";
+import { useMoney } from "@/lib/money-provider";
+import { clientCountryCodeHint, resolveMarketGeo } from "@/lib/market-geo";
 
 type Props = {
   open: boolean;
@@ -124,6 +124,10 @@ export function WineFormModal({
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
+  const { format, display, toDisplay, toStored } = useMoney();
+  const scanCurrency = resolveMarketGeo({
+    countryCode: clientCountryCodeHint(),
+  }).currency;
   const [draft, setDraft] = useState<WineDraft>(
     emptyDraft(initialSlot, activeCellarId)
   );
@@ -293,7 +297,7 @@ export function WineFormModal({
             : null,
           conf,
           proposedPrice != null
-            ? t("scan.proposedPrice", { price: formatPrice(proposedPrice) })
+            ? t("scan.proposedPrice", { price: format(proposedPrice, scanCurrency) })
             : null,
           missing.length
             ? t("scan.missingFields", { fields: missing.join(", ") })
@@ -356,6 +360,10 @@ export function WineFormModal({
           prev.price == null && patch.price != null ? patch.price : null;
         return {
           ...merged,
+          priceCurrency:
+            prev.price == null && patch.price != null
+              ? scanCurrency
+              : prev.priceCurrency,
           cellarId: prev.cellarId ?? activeCellarId,
           location: prev.location || initialSlot || "",
         };
@@ -402,7 +410,11 @@ export function WineFormModal({
                 prev.price == null && enrichPatch.price != null
                   ? enrichPatch.price
                   : null;
-              return mergeScanPatchIntoDraft(prev, enrichPatch);
+              const tookPrice = prev.price == null && enrichPatch.price != null;
+              return {
+                ...mergeScanPatchIntoDraft(prev, enrichPatch),
+                priceCurrency: tookPrice ? scanCurrency : prev.priceCurrency,
+              };
             });
             applyFieldsHint(enriched, newPrice);
           }
@@ -925,7 +937,7 @@ export function WineFormModal({
 
               <label>
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                  {t("wine.priceMxn")}
+                  {t("wine.priceMxn")} · {display}
                   {enriching && !skipPriceWait ? (
                     <span className="ml-1 normal-case tracking-normal text-[var(--wine)]">
                       · {t("wine.priceLookingUp")}
@@ -935,10 +947,26 @@ export function WineFormModal({
                 <input
                   className={fieldClass}
                   inputMode="numeric"
-                  value={draft.price ?? ""}
-                  onChange={(e) =>
-                    patch("price", parseOptionalNumber(e.target.value))
+                  value={
+                    draft.price == null
+                      ? ""
+                      : toDisplay(
+                          draft.price,
+                          draft.priceCurrency ?? display
+                        )
                   }
+                  onChange={(e) => {
+                    const n = parseOptionalNumber(e.target.value);
+                    setDraft((prev) => {
+                      if (n == null) return { ...prev, price: null };
+                      const code = prev.priceCurrency ?? display;
+                      return {
+                        ...prev,
+                        price: toStored(n, code),
+                        priceCurrency: code,
+                      };
+                    });
+                  }}
                   placeholder={
                     enriching && !skipPriceWait
                       ? t("wine.priceLookingUp")
@@ -949,15 +977,23 @@ export function WineFormModal({
 
               <label className={placingKnown && !showCard ? "hidden" : undefined}>
                 <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                  {t("wine.purchasePrice")}
+                  {t("wine.purchasePrice")} · {display}
                 </span>
                 <input
                   className={fieldClass}
                   inputMode="numeric"
-                  value={draft.purchasePrice ?? ""}
-                  onChange={(e) =>
-                    patch("purchasePrice", parseOptionalNumber(e.target.value))
+                  value={
+                    draft.purchasePrice == null
+                      ? ""
+                      : toDisplay(draft.purchasePrice, "MXN")
                   }
+                  onChange={(e) => {
+                    const n = parseOptionalNumber(e.target.value);
+                    patch(
+                      "purchasePrice",
+                      n == null ? null : toStored(n, "MXN")
+                    );
+                  }}
                   placeholder={t("wine.purchasePricePlaceholder")}
                 />
                 <span className="mt-1 block text-xs text-ink-soft">

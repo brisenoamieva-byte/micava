@@ -100,7 +100,8 @@ async function sendFormSubmitEmail(
   text: string,
   subject: string,
   replyTo?: string,
-  source = "Cavatale signup"
+  source = "Cavatale signup",
+  fields?: Record<string, string>
 ): Promise<void> {
   const to = founderEmail();
   const origin =
@@ -115,9 +116,11 @@ async function sendFormSubmitEmail(
     },
     body: JSON.stringify({
       _subject: subject,
-      _template: "box",
+      _template: "table",
+      _captcha: "false",
       message: text,
       source,
+      ...fields,
       ...(replyTo ? { _replyto: replyTo, email: replyTo } : {}),
     }),
   });
@@ -161,10 +164,17 @@ export async function notifyNewSignup(
   if (webhook) {
     jobs.push(sendDiscordOrSlack(webhook, text));
   }
+  const name = payload.displayName?.trim() || "Sin nombre";
+  const provider = payload.provider?.trim() || "email";
+  const fields = {
+    Nombre: name,
+    Correo: email,
+    Via: provider,
+  };
   if (canResend) {
-    jobs.push(sendResendEmail(text, subject));
+    jobs.push(sendResendEmail(text, subject, email));
   } else {
-    jobs.push(sendFormSubmitEmail(text, subject));
+    jobs.push(sendFormSubmitEmail(text, subject, email, "Cavatale signup", fields));
   }
 
   const results = await Promise.allSettled(jobs);
@@ -206,5 +216,5 @@ export function isRecentlyCreatedUser(createdAt: string | undefined): boolean {
   if (!createdAt) return false;
   const t = new Date(createdAt).getTime();
   if (!Number.isFinite(t)) return false;
-  return Date.now() - t < 15 * 60 * 1000;
+  return Date.now() - t < 7 * 24 * 60 * 60 * 1000;
 }

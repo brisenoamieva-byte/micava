@@ -9,10 +9,10 @@ import { useLocale } from "@/lib/i18n";
 function Mail() {
   return (
     <a
-      href="mailto:hello@lumien.org"
+      href="mailto:brisenoamieva@gmail.com"
       className="text-ink underline-offset-2 hover:underline"
     >
-      hello@lumien.org
+      brisenoamieva@gmail.com
     </a>
   );
 }

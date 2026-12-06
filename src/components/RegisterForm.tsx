@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -46,6 +46,8 @@ export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const fromUrl = inviteFromUrl();
@@ -54,6 +56,30 @@ export function RegisterForm() {
     setCodeFromLink(true);
     storePendingInvite(fromUrl);
   }, []);
+
+  async function copyInviteCode() {
+    const value = normalizeInviteCode(inviteCode);
+    if (!value) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      const el = codeInputRef.current;
+      if (el) {
+        el.focus();
+        el.select();
+        try {
+          ok = document.execCommand("copy");
+        } catch {
+          ok = false;
+        }
+      }
+    }
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
 
   if (!isSupabaseConfigured()) {
     return (
@@ -151,26 +177,42 @@ export function RegisterForm() {
         {codeFromLink ? t("invite.registerHintPrefill") : t("invite.registerHint")}
       </p>
       <form onSubmit={onSubmit} className="space-y-4">
-        <label className="block">
-          <span className="micro-label mb-1 block text-ink-soft">
+        <div className="block">
+          <label
+            htmlFor="invite-code"
+            className="micro-label mb-1 block text-ink-soft"
+          >
             {t("invite.codeLabel")} *
-          </span>
-          <input
-            type="text"
-            inputMode="text"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            required
-            value={inviteCode}
-            onChange={(e) => {
-              setCodeFromLink(false);
-              setInviteCode(e.target.value.toUpperCase());
-            }}
-            placeholder={t("invite.codePlaceholder")}
-            className="w-full min-h-[52px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 text-center text-xl tracking-[0.18em] outline-none focus:border-[rgba(122,36,48,0.45)]"
-          />
-        </label>
+          </label>
+          <div className="flex items-stretch gap-2">
+            <input
+              id="invite-code"
+              ref={codeInputRef}
+              type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              required
+              value={inviteCode}
+              onClick={() => void copyInviteCode()}
+              onChange={(e) => {
+                setCodeFromLink(false);
+                setInviteCode(e.target.value.toUpperCase());
+              }}
+              placeholder={t("invite.codePlaceholder")}
+              className="min-w-0 flex-1 min-h-[52px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2 text-center text-xl tracking-[0.18em] outline-none focus:border-[rgba(122,36,48,0.45)]"
+            />
+            <button
+              type="button"
+              className="btn btn-ghost min-h-[52px] shrink-0 px-3 text-sm"
+              disabled={!inviteCode.trim()}
+              onClick={() => void copyInviteCode()}
+            >
+              {copied ? t("common.copied") : t("common.copy")}
+            </button>
+          </div>
+        </div>
         <label className="block">
           <span className="micro-label mb-1 block text-ink-soft">
             {t("auth.displayName")}

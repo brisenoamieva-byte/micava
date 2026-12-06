@@ -1132,6 +1132,10 @@ export const en = {
     columns: "Columns (1–24)",
     rows: "Rows (A…)",
     gridPreview: "Grid: {cols} × {rows}",
+    changeAnytime: "You can change columns and rows whenever you want.",
+    wontFit:
+      "{count} bottles won't fit the new grid. They move below the map. Nothing is deleted.",
+    saveFailed: "Couldn't save. Try again.",
     defaultName: "Unit {n}",
     namePlaceholder: "Main, Fridge…",
     deleteConfirm:

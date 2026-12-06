@@ -47,7 +47,7 @@ import type {
   Wine,
   WineDraft,
 } from "@/lib/types";
-import { parseLocation } from "@/lib/wines";
+import { parseLocation, wineFitsGrid } from "@/lib/wines";
 
 const STORAGE_KEY = "micava.wines.v1";
 const HISTORY_KEY = "micava.history.v1";
@@ -207,7 +207,7 @@ type CellarContextValue = {
   updateCellarUnit: (
     id: string,
     patch: Partial<Pick<CellarUnit, "name" | "cols" | "rows">>
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   deleteCellarUnit: (id: string) => Promise<void>;
 };
 
@@ -1751,23 +1751,60 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     ) => {
       const uid = userIdRef.current;
       const current = cellars.find((c) => c.id === id);
-      if (!uid || !current || !isSupabaseConfigured()) return;
+      if (!uid || !current) return false;
+      const cols = Math.min(
+        24,
+        Math.max(1, Math.round(patch.cols ?? current.cols) || current.cols)
+      );
+      const rows =
+        patch.rows && patch.rows.length
+          ? patch.rows.slice(0, 26)
+          : current.rows;
       const next: CellarUnit = {
         ...current,
-        ...patch,
-        cols: patch.cols
-          ? Math.min(24, Math.max(1, patch.cols))
-          : current.cols,
+        name: (patch.name ?? current.name).trim() || current.name,
+        cols,
+        rows,
       };
-      const supabase = createClient();
-      await supabase
-        .from("cellars")
-        .update(cellarToRow(next, uid))
-        .eq("id", id)
-        .eq("user_id", uid);
+      const displaced = wines
+        .filter(
+          (w) =>
+            (w.cellarId ?? null) === id &&
+            Boolean(w.slot) &&
+            w.slot !== "abajo" &&
+            !wineFitsGrid(w, cols, rows)
+        )
+        .map((w) => ({
+          ...w,
+          cellarId: null,
+          slot: "abajo",
+          col: null,
+          row: null,
+        }));
+
+      if (isSupabaseConfigured() && multiCellarRef.current) {
+        const supabase = createClient();
+        const { error } = await supabase
+          .from("cellars")
+          .update({
+            name: next.name,
+            cols: next.cols,
+            rows: next.rows,
+          })
+          .eq("id", id)
+          .eq("user_id", uid);
+        if (error) return false;
+      }
+
       setCellars((prev) => prev.map((c) => (c.id === id ? next : c)));
+      if (displaced.length) {
+        const byId = new Map(displaced.map((w) => [w.id, w]));
+        setWines((prev) => prev.map((w) => byId.get(w.id) ?? w));
+        for (const w of displaced) void upsertWineRemote(w, uid);
+      }
+      return true;
     },
-    [cellars]
+    [cellars, wines, upsertWineRemote]
   );
 
   const deleteCellarUnit = useCallback(

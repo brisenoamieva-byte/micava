@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CellarUnit, Wine } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { DEFAULT_CELLAR_COLS, DEFAULT_CELLAR_ROWS } from "@/lib/supabase/map";
+import { wineFitsGrid } from "@/lib/wines";
 
 type Props = {
   cellars: CellarUnit[];
@@ -18,7 +19,7 @@ type Props = {
   onUpdate: (
     id: string,
     patch: Partial<Pick<CellarUnit, "name" | "cols" | "rows">>
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onDelete: (id: string) => Promise<void>;
 };
 
@@ -26,6 +27,11 @@ function rowsFromCount(n: number): string[] {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const count = Math.min(26, Math.max(1, n));
   return letters.slice(0, count).split("");
+}
+
+function clampCount(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 export function CellarUnitsBar({
@@ -44,6 +50,8 @@ export function CellarUnitsBar({
   const [cols, setCols] = useState(DEFAULT_CELLAR_COLS);
   const [rowCount, setRowCount] = useState(DEFAULT_CELLAR_ROWS.length);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -58,7 +66,15 @@ export function CellarUnitsBar({
     (w) => w.slot === "abajo" || !w.slot
   ).length;
 
+  const editorOpen = creating || Boolean(editingId);
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    editorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [editorOpen, editingId]);
+
   function openCreate() {
+    setSaveError(false);
     setCreating(true);
     setEditingId(null);
     setName(t("units.defaultName", { n: cellars.length + 1 }));
@@ -67,6 +83,7 @@ export function CellarUnitsBar({
   }
 
   function openEdit(unit: CellarUnit) {
+    setSaveError(false);
     setEditingId(unit.id);
     setCreating(false);
     setName(unit.name);
@@ -76,14 +93,22 @@ export function CellarUnitsBar({
 
   async function save() {
     setBusy(true);
+    setSaveError(false);
     try {
       const rows = rowsFromCount(rowCount);
+      const nextCols = clampCount(cols, 1, 24);
       if (creating) {
-        await onAdd({ name, cols, rows });
-        setCreating(false);
+        const created = await onAdd({ name, cols: nextCols, rows });
+        if (created) setCreating(false);
+        else setSaveError(true);
       } else if (editingId) {
-        await onUpdate(editingId, { name, cols, rows });
-        setEditingId(null);
+        const ok = await onUpdate(editingId, {
+          name,
+          cols: nextCols,
+          rows,
+        });
+        if (ok) setEditingId(null);
+        else setSaveError(true);
       }
     } finally {
       setBusy(false);
@@ -91,6 +116,18 @@ export function CellarUnitsBar({
   }
 
   const gridRows = rowsFromCount(rowCount).join("");
+  const overflowCount = useMemo(() => {
+    if (!editingId) return 0;
+    const rows = rowsFromCount(rowCount);
+    const nextCols = clampCount(cols, 1, 24);
+    return wines.filter(
+      (w) =>
+        w.cellarId === editingId &&
+        Boolean(w.slot) &&
+        w.slot !== "abajo" &&
+        !wineFitsGrid(w, nextCols, rows)
+    ).length;
+  }, [editingId, wines, cols, rowCount]);
 
   return (
     <section className="panel-quiet p-2.5 sm:p-3">
@@ -130,6 +167,8 @@ export function CellarUnitsBar({
               >
                 {c.name}
                 <span className="ml-2 text-sm font-semibold text-ink-soft">
+                  {c.cols}×{c.rows.length}
+                  {" · "}
                   {t("cava.bottlesCount", { count: n })}
                 </span>
               </button>
@@ -152,10 +191,14 @@ export function CellarUnitsBar({
       </div>
 
       {(creating || editingId) && (
-        <div className="mt-4 space-y-3 rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] p-3">
+        <div
+          ref={editorRef}
+          className="mt-4 space-y-3 rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] p-3"
+        >
           <p className="text-sm font-medium text-ink">
             {creating ? t("units.newUnitTitle") : t("units.editUnitTitle")}
           </p>
+          <p className="text-sm text-ink-soft">{t("units.changeAnytime")}</p>
           <label className="block">
             <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
               {t("wine.name")}
@@ -168,36 +211,32 @@ export function CellarUnitsBar({
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                {t("units.columns")}
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                value={cols}
-                onChange={(e) => setCols(Number(e.target.value) || 1)}
-                className="w-full min-h-[40px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
-                {t("units.rows")}
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={26}
-                value={rowCount}
-                onChange={(e) => setRowCount(Number(e.target.value) || 1)}
-                className="w-full min-h-[40px] rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.9)] px-3 py-2"
-              />
-            </label>
+            <SizeStepper
+              label={t("units.columns")}
+              value={cols}
+              min={1}
+              max={24}
+              onChange={setCols}
+            />
+            <SizeStepper
+              label={t("units.rows")}
+              value={rowCount}
+              min={1}
+              max={26}
+              onChange={setRowCount}
+            />
           </div>
           <p className="text-xs text-ink-soft">
-            {t("units.gridPreview", { cols, rows: gridRows })}
+            {t("units.gridPreview", { cols: clampCount(cols, 1, 24), rows: gridRows })}
           </p>
+          {overflowCount > 0 ? (
+            <p className="text-sm text-[var(--wine-deep)]">
+              {t("units.wontFit", { count: overflowCount })}
+            </p>
+          ) : null}
+          {saveError ? (
+            <p className="text-sm text-[var(--wine-deep)]">{t("units.saveFailed")}</p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -211,6 +250,7 @@ export function CellarUnitsBar({
               type="button"
               className="btn btn-ghost min-h-[40px] px-3 text-sm"
               onClick={() => {
+                setSaveError(false);
                 setCreating(false);
                 setEditingId(null);
               }}
@@ -235,5 +275,50 @@ export function CellarUnitsBar({
         </div>
       )}
     </section>
+  );
+}
+
+function SizeStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div>
+      <span className="mb-1 block text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+        {label}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className="btn btn-ghost min-h-[44px] min-w-[44px] px-0 text-lg"
+          aria-label={`${label} −`}
+          disabled={value <= min}
+          onClick={() => onChange(clampCount(value - 1, min, max))}
+        >
+          −
+        </button>
+        <span className="min-w-[2ch] text-center text-lg font-semibold tabular-nums text-ink">
+          {value}
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost min-h-[44px] min-w-[44px] px-0 text-lg"
+          aria-label={`${label} +`}
+          disabled={value >= max}
+          onClick={() => onChange(clampCount(value + 1, min, max))}
+        >
+          +
+        </button>
+      </div>
+    </div>
   );
 }

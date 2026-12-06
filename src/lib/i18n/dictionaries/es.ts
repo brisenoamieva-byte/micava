@@ -1118,6 +1118,10 @@ export const es = {
     columns: "Columnas (1–24)",
     rows: "Filas (A…)",
     gridPreview: "Rejilla: {cols} × {rows}",
+    changeAnytime: "Puedes cambiar columnas y filas cuando quieras.",
+    wontFit:
+      "{count} botellas no caben en la rejilla nueva. Bajan del mapa; no se borran.",
+    saveFailed: "No se pudo guardar. Inténtalo otra vez.",
     defaultName: "Mueble {n}",
     namePlaceholder: "Principal, Nevera…",
     deleteConfirm:

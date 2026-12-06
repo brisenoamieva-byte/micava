@@ -109,6 +109,20 @@ export function parseLocation(location: string): {
   };
 }
 
+/** True when a placed bottle still lands inside this unit's grid. */
+export function wineFitsGrid(
+  wine: Pick<Wine, "slot" | "col" | "row">,
+  cols: number,
+  rows: string[]
+): boolean {
+  if (!wine.slot || wine.slot === "abajo") return true;
+  const parsed = parseLocation(wine.slot);
+  const col = wine.col ?? parsed.col;
+  const row = (wine.row ?? parsed.row)?.toUpperCase() ?? null;
+  if (col == null || !row) return false;
+  return col >= 1 && col <= cols && rows.includes(row);
+}
+
 export function getEmptySlots(
   list: Wine[],
   cols: number = GRID_COLS,

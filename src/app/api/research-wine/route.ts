@@ -150,7 +150,8 @@ Write summary, curiosity, talkHook, pairingNote, and every pairings item in natu
 
 function resolveLocale(raw: Body["locale"]): "es" | "en" {
   const m = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  return m === "en" || m.startsWith("en-") ? "en" : "es";
+  if (m === "es" || m.startsWith("es-")) return "es";
+  return "en";
 }
 
 type ResearchMode = "cellar" | "encounter";
@@ -188,7 +189,7 @@ type Body = {
    * @deprecated Scores always recompute from sanitized evidence.
    */
   recalculateRating?: boolean;
-  /** UI locale: "en" | "es" (default es). Narratives follow this language. */
+  /** UI locale: "en" | "es" (default en). Narratives follow this language. */
   locale?: string | null;
   /**
    * ISO 3166-1 alpha-2 market country for retail price search

@@ -43,7 +43,7 @@ export const es = {
     haveAccount: "Ya tengo cuenta",
     bottlesValue: "{bottles} botellas · {value}",
     heroTitle: "Escanea la etiqueta. Pide la historia.",
-    hero: "El mapa de tu cava, cuando quieras inventariar.",
+    hero: "Arma el mapa de tu cava.",
     howTitle: "Cómo funciona",
     howHeadline: "Escanea → historia → mapa.",
     howLead:
@@ -550,6 +550,9 @@ export const es = {
     noPriceOnFicha: " · tu ficha no tiene precio",
     priceUpdatedTo: "Precio actualizado a {price}",
     priceAlreadyWas: "Precio ya era {price}",
+    nothingToApply: "No hay valores de la IA para aplicar.",
+    savedOnCard: "Guardado en tu ficha",
+    savedOnCardMany: "Guardado en tu ficha · {count} botellas iguales",
     priceVerifyFailed: "No se pudo verificar el precio.",
     priceSourceLocal: "mercado local",
     priceSourceIntl: "internacional",

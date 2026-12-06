@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale } from "@/lib/i18n";
 
 type ProviderSlice = {
   calls: number;
@@ -45,6 +46,8 @@ function sliceLine(label: string, slice: ProviderSlice | undefined): string | nu
  * Month-to-date AI spend for the signed-in user (Kimi + Gemini + total).
  */
 export function KimiUsageHint() {
+  const { locale } = useLocale();
+  const en = locale === "en";
   const [data, setData] = useState<UsagePayload | null>(null);
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export function KimiUsageHint() {
   ].filter(Boolean);
 
   const title = [
-    "Uso estimado de IA este mes",
+    en ? "Estimated AI use this month" : "Uso estimado de IA este mes",
     kimi && kimi.calls > 0
       ? `Kimi K2.6: ${formatTokens(kimi.totalTokens)} tok · ~${formatUsd(kimi.estimatedUsd)}`
       : null,
@@ -95,7 +98,7 @@ export function KimiUsageHint() {
 
   return (
     <span title={title}>
-      IA este mes
+      {en ? "AI this month" : "IA este mes"}
       {parts.length > 0 ? (
         <>
           {" · "}

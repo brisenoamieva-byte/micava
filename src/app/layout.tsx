@@ -24,24 +24,24 @@ const cormorant = Literata({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://cavatale.com"),
-  title: "Cavatale — Tu cava, con historias",
+  title: "Cavatale — Scan the label. Ask for the story.",
   description:
-    "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Gratis en beta.",
+    "Scan the label, ask for the story, and build the map of your cellar. Free.",
   applicationName: "Cavatale",
   openGraph: {
     type: "website",
-    locale: "es_MX",
+    locale: "en_US",
     siteName: "Cavatale",
-    title: "Cavatale — Tu cava, con historias",
+    title: "Cavatale — Scan the label. Ask for the story.",
     description:
-      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Gratis en beta.",
+      "Scan the label, ask for the story, and build the map of your cellar. Free.",
     url: "https://cavatale.com",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cavatale — Tu cava, con historias",
+    title: "Cavatale — Scan the label. Ask for the story.",
     description:
-      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Gratis en beta.",
+      "Scan the label, ask for the story, and build the map of your cellar. Free.",
   },
   appleWebApp: {
     capable: true,
@@ -78,7 +78,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="es"
+      lang="en"
       className={`${outfit.variable} ${cormorant.variable} h-full`}
     >
       <head>

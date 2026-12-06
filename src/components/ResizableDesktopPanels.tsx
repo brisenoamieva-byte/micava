@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useLocale } from "@/lib/i18n";
 
 const STORAGE_KEY = "micava.desktop.cols.v1";
 /** Map % · Inventario % · Detalle % — inventario más ancho por defecto */
@@ -45,6 +46,8 @@ function loadCols(): [number, number, number] {
 }
 
 export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
+  const { locale } = useLocale();
+  const en = locale === "en";
   const [cols, setCols] = useState<[number, number, number] | null>(null);
   const [inventoryHeight, setInventoryHeight] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -183,8 +186,8 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
         >
           <button
             type="button"
-            aria-label="Redimensionar mapa e inventario"
-            title="Arrastra para ampliar o reducir"
+            aria-label={en ? "Resize map and list" : "Redimensionar mapa e inventario"}
+            title={en ? "Drag to resize" : "Arrastra para ampliar o reducir"}
             className="desktop-resize-handle"
             onPointerDown={(e) => startDrag(0, e)}
           />
@@ -197,8 +200,8 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
         >
           <button
             type="button"
-            aria-label="Redimensionar inventario y detalle"
-            title="Arrastra para ampliar o reducir"
+            aria-label={en ? "Resize list and detail" : "Redimensionar inventario y detalle"}
+            title={en ? "Drag to resize" : "Arrastra para ampliar o reducir"}
             className="desktop-resize-handle"
             onPointerDown={(e) => startDrag(1, e)}
           />
@@ -206,13 +209,15 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
         </div>
       </div>
       <p className="mt-2 shrink-0 text-right text-[11px] text-ink-soft">
-        Arrastra los bordes entre paneles para ajustar anchos ·{" "}
+        {en
+          ? "Drag the edges between panels to adjust the widths · "
+          : "Arrastra los bordes entre paneles para ajustar anchos · "}
         <button
           type="button"
           className="underline-offset-2 hover:text-ink hover:underline"
           onClick={reset}
         >
-          Restablecer
+          {en ? "Reset" : "Restablecer"}
         </button>
       </p>
     </div>

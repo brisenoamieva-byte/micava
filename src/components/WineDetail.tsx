@@ -220,15 +220,17 @@ export function WineDetail({
       );
     }
     if (!parts.length) {
-      setApplyHint("No hay valores de la IA para aplicar.");
+      setApplyHint(t("wine.nothingToApply"));
       return;
     }
 
     const applied = onApplyKimiResearch(wine, fields);
     const n = typeof applied === "number" ? applied : 1;
-    const twin =
-      n > 1 ? ` · ${n} botellas iguales` : "";
-    setApplyHint(`Guardado en tu ficha${twin} · ${parts.join(" · ")}`);
+    const head =
+      n > 1
+        ? t("wine.savedOnCardMany", { count: n })
+        : t("wine.savedOnCard");
+    setApplyHint(`${head} · ${parts.join(" · ")}`);
     window.setTimeout(() => setApplyHint(null), 5000);
   }
 
@@ -277,7 +279,7 @@ export function WineDetail({
       }
       if (!res.ok || payload.amount == null || !payload.currency) {
         if (res.status === 429) {
-          throw new Error("Demasiadas consultas. Espera un momento y reintenta.");
+          throw new Error(t("scan.tooManyRequests"));
         }
         throw new Error(payload.error || t("wine.priceVerifyFailed"));
       }
@@ -324,10 +326,10 @@ export function WineDetail({
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         setPriceVerifyError(
-          "La consulta se canceló o tardó demasiado. Puedes reintentar."
+          t("scan.researchAborted")
         );
       } else if (e instanceof TypeError) {
-        setPriceVerifyError("Sin conexión. Revisa internet e intenta de nuevo.");
+        setPriceVerifyError(t("scan.researchNoConnection"));
       } else {
         const msg =
           e instanceof Error ? e.message : t("wine.priceVerifyFailed");
@@ -347,7 +349,9 @@ export function WineDetail({
   async function handleShare(kind: "full" | "mesa" = "full") {
     if (!wine) return;
     const text =
-      kind === "mesa" ? buildMesaShareText(wine) : buildWineShareText(wine);
+      kind === "mesa"
+        ? buildMesaShareText(wine, locale)
+        : buildWineShareText(wine, undefined, locale);
     const result = await shareTextWithImages({
       text,
       title: wine.name,
@@ -419,10 +423,10 @@ export function WineDetail({
       } catch {
         throw new Error(
           res.status === 504 || res.status === 408
-            ? "La historia tardó demasiado. Reintenta en un momento."
+            ? t("scan.researchAborted")
             : res.ok
-              ? "La IA respondió en un formato inesperado. Reintenta."
-              : "El servidor falló al contar la historia. Reintenta."
+              ? t("scan.unexpectedFormat")
+              : t("scan.couldNotTellStory")
         );
       }
       if (!res.ok || !payload.research) {

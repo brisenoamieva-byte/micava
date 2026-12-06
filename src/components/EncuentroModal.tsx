@@ -377,15 +377,18 @@ export function EncuentroModal({
   );
 
   async function handleShareWhatsapp() {
-    const text = buildMesaShareText({
-      name: identity.name.trim(),
-      winery: identity.winery.trim(),
-      vintage: identity.vintage,
-      kimiTalkHook: research.kimiTalkHook,
-      kimiCuriosity: research.kimiCuriosity,
-      kimiPairings: research.kimiPairings,
-      slot: null,
-    });
+    const text = buildMesaShareText(
+      {
+        name: identity.name.trim(),
+        winery: identity.winery.trim(),
+        vintage: identity.vintage,
+        kimiTalkHook: research.kimiTalkHook,
+        kimiCuriosity: research.kimiCuriosity,
+        kimiPairings: research.kimiPairings,
+        slot: null,
+      },
+      locale
+    );
     const result = await shareTextWithImages({
       text,
       title: identity.name.trim(),

@@ -5,7 +5,7 @@ import {
   normalizePublicHandle,
 } from "@/lib/public-handle";
 
-export const alt = "Cava pública en Cavatale";
+export const alt = "A public cellar on Cavatale";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -24,7 +24,7 @@ export default async function Image({ params }: Props) {
   const { handle: raw } = await params;
   const handle = normalizePublicHandle(raw);
 
-  let displayName = "Coleccionista";
+  let displayName = "Collector";
   let bottleCount: number | null = null;
   let place = "";
 
@@ -40,7 +40,7 @@ export default async function Image({ params }: Props) {
 
       if (profile) {
         displayName =
-          (profile.display_name as string | null)?.trim() || "Coleccionista";
+          (profile.display_name as string | null)?.trim() || "Collector";
         const city = (profile.city as string | null)?.trim();
         const country = (profile.country as string | null)?.trim();
         place = [city, country].filter(Boolean).join(", ");
@@ -56,10 +56,10 @@ export default async function Image({ params }: Props) {
 
   const subtitle =
     bottleCount == null
-      ? "Cava pública"
+      ? "Public cellar"
       : bottleCount === 1
-        ? "1 botella · cava pública"
-        : `${bottleCount} botellas · cava pública`;
+        ? "1 bottle · public cellar"
+        : `${bottleCount} bottles · public cellar`;
 
   return new ImageResponse(
     (
@@ -171,7 +171,7 @@ export default async function Image({ params }: Props) {
               fontWeight: 500,
             }}
           >
-            Crea la tuya gratis
+            Create yours free
           </div>
         </div>
       </div>

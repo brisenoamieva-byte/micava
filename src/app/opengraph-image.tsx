@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Cavatale — Tu cava, con historias";
+export const alt = "Cavatale — Scan the label. Ask for the story.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -44,7 +44,7 @@ export default function Image() {
               maxWidth: 980,
             }}
           >
-            Tu cava, con historias
+            Scan the label. Ask for the story.
           </div>
           <div
             style={{
@@ -55,7 +55,7 @@ export default function Image() {
               lineHeight: 1.35,
             }}
           >
-            Inventario, mapa e historias que abren conversación al descorchar.
+            Build the map of your cellar.
           </div>
         </div>
         <div
@@ -66,7 +66,7 @@ export default function Image() {
             fontWeight: 500,
           }}
         >
-          cavatale.com · gratis
+          cavatale.com · free
         </div>
       </div>
     ),

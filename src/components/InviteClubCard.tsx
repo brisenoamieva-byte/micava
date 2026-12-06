@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import {
   inviteErrorMessage,
   type MyInviteCode,
@@ -19,6 +19,7 @@ type Props = {
 
 export function InviteClubCard({ open, onClose }: Props) {
   const t = useT();
+  const { locale } = useLocale();
   const [invite, setInvite] = useState<MyInviteCode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export function InviteClubCard({ open, onClose }: Props) {
     if (!invite?.code) return;
     // Copy code first so it's ready if they need it elsewhere.
     void navigator.clipboard.writeText(invite.code).catch(() => {});
-    openWhatsAppWithText(buildInviteFriendText(invite.code));
+    openWhatsAppWithText(buildInviteFriendText(invite.code, locale));
     setHint(t("invite.whatsappOpened"));
     window.setTimeout(() => setHint(null), 3000);
   }

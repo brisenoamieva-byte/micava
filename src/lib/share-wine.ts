@@ -4,31 +4,46 @@ import { formatPrice, formatCavataleRating } from "@/lib/wines";
 export const CAVATALE_URL = "https://cavatale.com";
 export const CAVATALE_REGISTRO_URL = `${CAVATALE_URL}/registro`;
 
-/** Registro link that pre-fills the invite code field. */
-export function buildRegistroInviteUrl(inviteCode?: string | null): string {
+function uiLocale(locale?: string | null): "es" | "en" {
+  return locale === "es" ? "es" : "en";
+}
+
+/** Registro link that pre-fills the invite code and opens in the sharer's language. */
+export function buildRegistroInviteUrl(
+  inviteCode?: string | null,
+  locale?: string | null
+): string {
   const code = inviteCode?.trim().toUpperCase();
-  if (!code) return CAVATALE_REGISTRO_URL;
-  return `${CAVATALE_REGISTRO_URL}?codigo=${encodeURIComponent(code)}`;
+  const lang = uiLocale(locale);
+  const params = new URLSearchParams({ lang });
+  if (code) params.set("codigo", code);
+  return `${CAVATALE_REGISTRO_URL}?${params.toString()}`;
 }
 
 /** Short WhatsApp invite — code first, then one tap link (pre-filled). */
-export function buildInviteFriendText(inviteCode?: string | null): string {
+export function buildInviteFriendText(
+  inviteCode?: string | null,
+  locale?: string | null
+): string {
   const code = inviteCode?.trim().toUpperCase();
+  const en = uiLocale(locale) === "en";
   if (code) {
     return [
-      `Te invito a Cavatale.`,
+      en ? `You're invited to Cavatale.` : `Te invito a Cavatale.`,
       "",
-      `Tu código: ${code}`,
+      en ? `Your code: ${code}` : `Tu código: ${code}`,
       "",
-      `Entra aquí (ya va con tu código):`,
-      buildRegistroInviteUrl(code),
+      en
+        ? `Open this link (your code is already in it):`
+        : `Entra aquí (ya va con tu código):`,
+      buildRegistroInviteUrl(code, locale),
     ].join("\n");
   }
   return [
-    `Te invito a Cavatale — es gratis.`,
+    en ? `You're invited to Cavatale. It's free.` : `Te invito a Cavatale — es gratis.`,
     "",
-    `Crea tu cava aquí:`,
-    CAVATALE_REGISTRO_URL,
+    en ? `Create your cellar here:` : `Crea tu cava aquí:`,
+    buildRegistroInviteUrl(null, locale),
   ].join("\n");
 }
 
@@ -60,7 +75,8 @@ export function buildWineShareText(
     | "kimiCuriosity"
     | "kimiTalkHook"
   >,
-  discovery?: ShareDiscovery
+  discovery?: ShareDiscovery,
+  locale?: string | null
 ): string {
   const story = discovery?.story ?? wine.kimiSummary;
   const curiosity = discovery?.curiosity ?? wine.kimiCuriosity;
@@ -71,14 +87,15 @@ export function buildWineShareText(
       ? `Cavatale ${formatCavataleRating(wine.cavataleRating)} · ${formatPrice(wine.price, wine.priceCurrency)}`
       : formatPrice(wine.price, wine.priceCurrency);
 
+  const en = uiLocale(locale) === "en";
   const lines = [
     wine.name,
     [wine.winery, wine.vintage, wine.region].filter(Boolean).join(" · "),
     ratingLine,
-    wine.slot ? `Ubicación: ${wine.slot}` : null,
+    wine.slot ? `${en ? "Place" : "Ubicación"}: ${wine.slot}` : null,
     story ? `\n${story}` : null,
-    curiosity ? `\nDato curioso: ${curiosity}` : null,
-    talkHook ? `\nPara la mesa: ${talkHook}` : null,
+    curiosity ? `\n${en ? "Curious fact" : "Dato curioso"}: ${curiosity}` : null,
+    talkHook ? `\n${en ? "For the table" : "Para la mesa"}: ${talkHook}` : null,
     `\n${CAVATALE_URL}`,
   ].filter((line): line is string => Boolean(line));
 
@@ -96,16 +113,18 @@ export function buildMesaShareText(
     | "kimiCuriosity"
     | "kimiPairings"
     | "slot"
-  >
+  >,
+  locale?: string | null
 ): string {
+  const en = uiLocale(locale) === "en";
   const pairing = wine.kimiPairings?.[0];
   return [
     wine.name,
     [wine.winery, wine.vintage].filter(Boolean).join(" · "),
-    wine.slot ? `Hueco ${wine.slot}` : null,
+    wine.slot ? `${en ? "Slot" : "Hueco"} ${wine.slot}` : null,
     wine.kimiTalkHook ? `\n${wine.kimiTalkHook}` : null,
-    wine.kimiCuriosity ? `\nDato: ${wine.kimiCuriosity}` : null,
-    pairing ? `\nMesa: ${pairing}` : null,
+    wine.kimiCuriosity ? `\n${en ? "Note" : "Dato"}: ${wine.kimiCuriosity}` : null,
+    pairing ? `\n${en ? "Table" : "Mesa"}: ${pairing}` : null,
     `\n${CAVATALE_URL}`,
   ]
     .filter((line): line is string => Boolean(line))
@@ -113,8 +132,15 @@ export function buildMesaShareText(
 }
 
 /** Short WhatsApp-friendly invite to a public cellar link. */
-export function buildPublicCellarShareText(url: string): string {
-  return [`Te comparto mi cava en Cavatale.`, "", url].join("\n");
+export function buildPublicCellarShareText(
+  url: string,
+  locale?: string | null
+): string {
+  const line =
+    uiLocale(locale) === "en"
+      ? `Here's my cellar on Cavatale.`
+      : `Te comparto mi cava en Cavatale.`;
+  return [line, "", url].join("\n");
 }
 
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "text-only";

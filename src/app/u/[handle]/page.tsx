@@ -1,8 +1,13 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
+import {
+  PublicCavaBar,
+  PublicCavaUnavailable,
+} from "@/components/PublicCavaBar";
 import { PublicCellarView } from "@/components/PublicCellarView";
+import { LOCALE_COOKIE } from "@/lib/i18n";
 import {
   PUBLIC_WINE_COLS,
   PUBLIC_WINE_COLS_BASIC,
@@ -29,13 +34,21 @@ function supabaseEnvReady(): boolean {
   );
 }
 
+async function requestLocale(): Promise<"es" | "en"> {
+  const jar = await cookies();
+  return jar.get(LOCALE_COOKIE)?.value === "es" ? "es" : "en";
+}
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { handle: raw } = await params;
   const handle = normalizePublicHandle(raw);
+  const en = (await requestLocale()) === "en";
   if (!isValidPublicHandle(handle)) {
-    return { title: "Cava no encontrada — Cavatale" };
+    return {
+      title: en ? "Cellar not found — Cavatale" : "Cava no encontrada — Cavatale",
+    };
   }
 
   const url = `https://cavatale.com/u/${handle}`;
@@ -66,13 +79,21 @@ export async function generateMetadata({
     }
   }
 
-  const title = `${displayName} (@${handle}) — Cava en Cavatale`;
+  const title = en
+    ? `${displayName} (@${handle}) — Cellar on Cavatale`
+    : `${displayName} (@${handle}) — Cava en Cavatale`;
   const description =
     bottleCount == null
-      ? `Explora la cava pública de ${displayName} en Cavatale. Crea la tuya gratis.`
+      ? en
+        ? `Explore ${displayName}'s public cellar on Cavatale. Create yours free.`
+        : `Explora la cava pública de ${displayName} en Cavatale. Crea la tuya gratis.`
       : bottleCount === 1
-        ? `1 botella en la cava pública de ${displayName}. Explórala y crea la tuya gratis en Cavatale.`
-        : `${bottleCount} botellas en la cava pública de ${displayName}. Explórala y crea la tuya gratis en Cavatale.`;
+        ? en
+          ? `1 bottle in ${displayName}'s public cellar. Explore it and create yours free on Cavatale.`
+          : `1 botella en la cava pública de ${displayName}. Explórala y crea la tuya gratis en Cavatale.`
+        : en
+          ? `${bottleCount} bottles in ${displayName}'s public cellar. Explore it and create yours free on Cavatale.`
+          : `${bottleCount} botellas en la cava pública de ${displayName}. Explórala y crea la tuya gratis en Cavatale.`;
 
   return {
     title,
@@ -80,7 +101,7 @@ export async function generateMetadata({
     alternates: { canonical: url },
     openGraph: {
       type: "profile",
-      locale: "es_MX",
+      locale: en ? "en_US" : "es_MX",
       siteName: "Cavatale",
       url,
       title,
@@ -107,9 +128,7 @@ export default async function PublicHandlePage({ params }: PageProps) {
       <main className="grain relative min-h-screen min-h-[100dvh]">
         <div className="relative z-10 mx-auto max-w-2xl px-5 py-10">
           <BrandMark size="sm" />
-          <p className="mt-8 text-sm text-ink-soft">
-            Esta cava no está disponible en este momento.
-          </p>
+          <PublicCavaUnavailable />
         </div>
       </main>
     );
@@ -162,24 +181,7 @@ export default async function PublicHandlePage({ params }: PageProps) {
   return (
     <main className="grain relative min-h-screen min-h-[100dvh]">
       <div className="relative z-10 mx-auto max-w-2xl px-5 pb-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
-        <header className="mb-6 flex items-center justify-between gap-3">
-          <BrandMark size="sm" />
-          {user ? (
-            <Link
-              href="/cava"
-              className="btn btn-ghost min-h-[40px] px-3 text-sm"
-            >
-              {isOwnCava ? "Editar mi cava" : "Mi cava"}
-            </Link>
-          ) : (
-            <Link
-              href="/registro"
-              className="btn btn-primary min-h-[40px] px-3 text-sm"
-            >
-              Crear mi cava
-            </Link>
-          )}
-        </header>
+        <PublicCavaBar signedIn={Boolean(user)} isOwnCava={isOwnCava} />
         <PublicCellarView
           profile={profile}
           wines={wines}

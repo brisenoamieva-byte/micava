@@ -141,17 +141,22 @@ export default function HomePage() {
             {t("landing.howLead")}
           </p>
 
-          <ol className="mt-12 grid gap-12 sm:mt-14 sm:grid-cols-3 sm:gap-8">
+          <ol className="mt-12 grid grid-cols-1 gap-12 sm:mt-14 sm:grid-cols-3 sm:grid-rows-[auto_auto_auto_auto] sm:gap-x-8 sm:gap-y-5">
             {steps.map((step) => (
-              <li key={step.n} className="min-w-0">
+              <li
+                key={step.n}
+                className="min-w-0 sm:row-span-4 sm:grid sm:grid-rows-subgrid"
+              >
                 <p className="display text-4xl leading-none text-[var(--wine)] sm:text-5xl">
                   {step.n}
                 </p>
-                <h3 className="mt-4 text-lg font-medium text-ink">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                <h3 className="mt-4 text-lg font-medium text-ink sm:mt-0">
+                  {step.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft sm:mt-0">
                   {step.body}
                 </p>
-                <div className="mt-5 flex justify-start">
+                <div className="mt-5 w-full self-start sm:mt-0">
                   <LandingProductPreview scene={step.scene} size="step" />
                 </div>
               </li>

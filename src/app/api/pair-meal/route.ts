@@ -49,7 +49,8 @@ type KimiChatResponse = {
 
 function resolveLocale(raw: Body["locale"]): "es" | "en" {
   const m = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  return m === "en" || m.startsWith("en-") ? "en" : "es";
+  if (m === "es" || m.startsWith("es-")) return "es";
+  return "en";
 }
 
 function normalizeWineRows(raw: unknown): PairMealWineInput[] {

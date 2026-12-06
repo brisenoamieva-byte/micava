@@ -423,13 +423,11 @@ export function WineFormModal({
       return;
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
-        setError(
-          "El escaneo se canceló o tardó demasiado. Reintenta con otra foto."
-        );
+        setError(t("scan.scanAborted"));
       } else if (e instanceof TypeError) {
-        setError("Sin conexión al escanear. Revisa internet y reintenta.");
+        setError(t("scan.scanNoConnection"));
       } else {
-        setError(e instanceof Error ? e.message : "Error al escanear.");
+        setError(e instanceof Error ? e.message : t("scan.scanError"));
       }
     } finally {
       window.clearTimeout(timeoutId);

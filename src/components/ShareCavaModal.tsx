@@ -20,7 +20,7 @@ import {
   buildPublicCellarShareText,
   shareOrCopyText,
 } from "@/lib/share-wine";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 
 const COUNTRY_SUGGESTIONS = [
   "México",
@@ -41,6 +41,7 @@ type Props = {
 
 export function ShareCavaModal({ open, onClose }: Props) {
   const t = useT();
+  const { locale } = useLocale();
   const { user, refreshProfile } = useAuth();
   const [own, setOwn] = useState<OwnNetworkProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -215,7 +216,7 @@ export function ShareCavaModal({ open, onClose }: Props) {
     if (!shareableHandle) return;
     const url = cellarUrlFor(shareableHandle);
     const result = await shareOrCopyText(
-      buildPublicCellarShareText(url),
+      buildPublicCellarShareText(url, locale),
       t("share.shareTitle")
     );
     setInfo(null);

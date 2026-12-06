@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Cavatale",
     short_name: "Cavatale",
     description:
-      "Tu cava de vinos con historias que abren conversación.",
+      "Scan the label, ask for the story, and build the map of your cellar.",
     // Cache-bust start_url so installed apps pick up orientation: any.
     start_url: "/cava?v=orient2",
     scope: "/",
@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "any",
     background_color: "#e5e2da",
     theme_color: "#e5e2da",
-    lang: "es",
+    lang: "en",
     categories: ["lifestyle", "food"],
     icons: [
       {

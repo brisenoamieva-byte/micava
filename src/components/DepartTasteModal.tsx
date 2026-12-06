@@ -185,11 +185,15 @@ export function DepartTasteModal({
 
   async function handleShareStory() {
     if (!wine) return;
-    const text = buildWineShareText(wine, {
-      story: discovery.story,
-      curiosity: discovery.curiosity,
-      talkHook: discovery.talkHook,
-    });
+    const text = buildWineShareText(
+      wine,
+      {
+        story: discovery.story,
+        curiosity: discovery.curiosity,
+        talkHook: discovery.talkHook,
+      },
+      locale
+    );
     const result = await shareOrCopyText(text, wine.name);
     if (result === "copied") {
       setShareHint(t("depart.copiedWhatsapp"));

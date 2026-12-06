@@ -53,7 +53,7 @@ export const en = {
     haveAccount: "I already have an account",
     bottlesValue: "{bottles} bottles · {value}",
     heroTitle: "Scan the label. Ask for the story.",
-    hero: "Your cellar map, whenever you want to keep track.",
+    hero: "Build the map of your cellar.",
     howTitle: "How it works",
     howHeadline: "Scan → story → map.",
     howLead:
@@ -562,6 +562,9 @@ export const en = {
     noPriceOnFicha: " · your card has no price",
     priceUpdatedTo: "Price updated to {price}",
     priceAlreadyWas: "Price was already {price}",
+    nothingToApply: "No AI values to apply.",
+    savedOnCard: "Saved on your card",
+    savedOnCardMany: "Saved on your card · {count} matching bottles",
     priceVerifyFailed: "Could not verify the price.",
     priceSourceLocal: "local market",
     priceSourceIntl: "international",

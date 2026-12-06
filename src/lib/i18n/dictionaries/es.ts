@@ -61,6 +61,7 @@ export const es = {
     betaNote: "Club por invitación — hecha para coleccionistas.",
     clarityNote:
       "Entrada con código de un amigo. Se usa en el navegador o se instala en el teléfono. Gratis en beta.",
+    footerInstagram: "Instagram",
     footerContact: "Contacto",
     footerTerms: "Condiciones",
     footerPrivacy: "Privacidad",

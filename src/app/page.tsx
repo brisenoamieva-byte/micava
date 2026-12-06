@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n";
 import { cellarStats, formatPrice } from "@/lib/wines";
 
 const CONTACT_EMAIL = "brisenoamieva@gmail.com";
+const INSTAGRAM_URL = "https://www.instagram.com/cavatale_com/";
 
 export default function HomePage() {
   const t = useT();
@@ -184,6 +185,14 @@ export default function HomePage() {
             <div className="sm:hidden">
               <LanguageSwitcher compact />
             </div>
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 hover:text-ink hover:underline"
+            >
+              {t("landing.footerInstagram")}
+            </a>
             <a
               href={`mailto:${CONTACT_EMAIL}`}
               className="underline-offset-2 hover:text-ink hover:underline"

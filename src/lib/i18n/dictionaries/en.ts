@@ -71,6 +71,7 @@ export const en = {
     betaNote: "Invite-only club — built for collectors.",
     clarityNote:
       "Enter with a friend’s code. Use it in the browser or install it on your phone. Free in beta.",
+    footerInstagram: "Instagram",
     footerContact: "Contact",
     footerTerms: "Terms",
     footerPrivacy: "Privacy",

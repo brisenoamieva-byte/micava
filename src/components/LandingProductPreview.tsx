@@ -100,17 +100,17 @@ function ScanScene({ compact }: { compact?: boolean }) {
         <div className="absolute inset-0 bg-[linear-gradient(160deg,#3a2a28_0%,#6a1a28_45%,#2f4234_100%)]" />
         <ExampleBottle />
         <div className="absolute inset-[18%] rounded-[8px] border border-dashed border-[rgba(255,252,247,0.55)]" />
-        <p className="absolute bottom-2 left-2 right-2 z-10 text-center text-[10px] text-[rgba(255,252,247,0.95)] [text-shadow:0_1px_2px_rgba(28,12,16,0.65)]">
+        <p className="absolute bottom-2.5 left-2 right-2 z-10 text-center text-[13px] text-[rgba(255,252,247,0.95)] [text-shadow:0_1px_2px_rgba(28,12,16,0.65)]">
           {t("landing.previewScanHint")}
         </p>
       </div>
-      <div className="flex items-center gap-2 rounded-[10px] bg-[rgba(110,31,44,0.08)] px-2 py-2">
+      <div className="flex items-center gap-2.5 rounded-[10px] bg-[rgba(110,31,44,0.08)] px-2.5 py-2.5">
         <CountryFlag country="Argentina" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-medium text-ink">Catena Malbec</p>
-          <p className="truncate text-[10px] text-ink-soft">Mendoza · 2021</p>
+          <p className="truncate text-sm font-medium text-ink">Catena Malbec</p>
+          <p className="truncate text-xs text-ink-soft">Mendoza · 2021</p>
         </div>
-        <p className="shrink-0 text-[11px] font-medium tabular-nums text-ink">4.6</p>
+        <p className="shrink-0 text-sm font-medium tabular-nums text-ink">4.6</p>
       </div>
     </div>
   );
@@ -123,30 +123,35 @@ function StoryScene({ compact }: { compact?: boolean }) {
       <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--wine)]">
         {t("landing.previewStoryLabel")}
       </p>
-      <div className="flex items-center gap-2 rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.7)] px-2 py-2">
+      <div className="flex items-center gap-2.5 rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.7)] px-2.5 py-2.5">
         <CountryFlag country="Argentina" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-medium text-ink">Catena Malbec</p>
-          <p className="truncate text-[10px] text-ink-soft">Bodega Catena · 2021</p>
+          <p className="truncate text-sm font-medium text-ink">Catena Malbec</p>
+          <p className="truncate text-xs text-ink-soft">Bodega Catena · 2021</p>
         </div>
-        <p className="shrink-0 text-[11px] font-medium tabular-nums text-ink">4.6</p>
+        <p className="shrink-0 text-sm font-medium tabular-nums text-ink">4.6</p>
       </div>
-      <div className="tale-hook rounded-[10px] px-2.5 py-2.5">
-        <p className="tale-hook-label text-[9px] uppercase tracking-[0.14em]">
+      <div
+        className={[
+          "tale-hook flex flex-col rounded-[10px]",
+          compact ? "min-h-0 flex-1" : "",
+        ].join(" ")}
+      >
+        <p className="tale-hook-label text-[11px] uppercase tracking-[0.14em]">
           {t("landing.previewHookLabel")}
         </p>
         <p
           className={[
-            "display mt-1 leading-snug text-ink",
-            compact ? "text-[0.95rem]" : "text-[1.05rem]",
+            "display mt-2 leading-snug text-ink",
+            compact ? "text-[1.35rem]" : "text-[1.15rem]",
           ].join(" ")}
         >
           {t("landing.previewHook")}
         </p>
+        <p className="mt-auto pt-4 text-sm leading-relaxed text-ink-soft">
+          {t("landing.previewStoryBody")}
+        </p>
       </div>
-      <p className="text-[11px] leading-relaxed text-ink-soft">
-        {t("landing.previewStoryBody")}
-      </p>
     </div>
   );
 }
@@ -232,7 +237,7 @@ function MapScene({ compact }: { compact?: boolean }) {
           wine ? (
             <div
               key={wine.name}
-              className="relative flex min-h-0 flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] border border-[rgba(122,36,48,0.18)] bg-[linear-gradient(160deg,rgba(122,36,48,0.14),rgba(255,252,247,0.55))] px-1 py-1"
+              className="relative flex min-h-0 flex-col justify-center gap-1 overflow-hidden rounded-[8px] border border-[rgba(122,36,48,0.18)] bg-[linear-gradient(160deg,rgba(122,36,48,0.14),rgba(255,252,247,0.55))] px-1.5 py-1.5"
               style={{
                 borderLeftColor: wine.accent,
                 borderLeftWidth: 3,
@@ -242,22 +247,22 @@ function MapScene({ compact }: { compact?: boolean }) {
             >
               <span
                 className={[
-                  "pointer-events-none absolute right-1 top-1 h-1.5 w-1.5 rounded-full",
+                  "pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 rounded-full",
                   wine.dot,
                 ].join(" ")}
               />
-              <CountryFlag country={wine.country} size="xs" />
-              <span className="block truncate text-[9px] font-semibold leading-tight text-ink">
+              <CountryFlag country={wine.country} size="sm" />
+              <span className="block truncate text-[13px] font-semibold leading-tight text-ink">
                 {wine.name}
               </span>
-              <span className="block text-[9px] font-medium tabular-nums leading-none text-ink">
+              <span className="block text-[13px] font-medium tabular-nums leading-none text-ink">
                 {wine.rating}
               </span>
             </div>
           ) : (
             <div
               key={`empty-${i}`}
-              className="flex min-h-[2.4rem] items-center justify-center rounded-[8px] border border-[var(--line)] bg-[rgba(255,252,247,0.5)] text-[10px] text-ink-soft"
+              className="flex min-h-[2.4rem] items-center justify-center rounded-[8px] border border-[var(--line)] bg-[rgba(255,252,247,0.5)] text-lg text-ink-soft"
             >
               +
             </div>

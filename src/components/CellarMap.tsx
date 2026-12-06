@@ -594,12 +594,6 @@ export function CellarMap({
   const selectedWine = selectedId
     ? wines.find((w) => w.id === selectedId) ?? null
     : null;
-  const canSendAbajo =
-    Boolean(onMoveWine) &&
-    selectedWine &&
-    !pickMode &&
-    selectedWine.slot &&
-    selectedWine.slot !== "abajo";
   const mapTitle = title?.trim() || t("map.defaultTitle");
   const gridNaturalW = LABEL_COL_PX + cols * BASE_CELL_PX + Math.max(0, cols) * 4;
   const gridNaturalH =
@@ -792,15 +786,6 @@ export function CellarMap({
                 onClick={() => void openExpanded()}
               >
                 {t("map.expand")}
-              </button>
-            ) : null}
-            {canSendAbajo && selectedWine ? (
-              <button
-                type="button"
-                className="btn btn-ghost min-h-[44px] px-3 text-xs"
-                onClick={() => onMoveWine?.(selectedWine.id, "abajo")}
-              >
-                {t("map.sendBelowOut")}
               </button>
             ) : null}
             {!hideInlineMove && !pickMode && selectedWine && onPickForMove ? (

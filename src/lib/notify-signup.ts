@@ -62,7 +62,11 @@ function founderEmail(): string {
   return process.env.FOUNDER_NOTIFY_EMAIL?.trim() || DEFAULT_FOUNDER_EMAIL;
 }
 
-async function sendResendEmail(text: string, subject: string): Promise<void> {
+async function sendResendEmail(
+  text: string,
+  subject: string,
+  replyTo?: string
+): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("RESEND_API_KEY missing");
@@ -82,6 +86,7 @@ async function sendResendEmail(text: string, subject: string): Promise<void> {
       to: [founderEmail()],
       subject,
       text,
+      ...(replyTo ? { reply_to: replyTo } : {}),
     }),
   });
   if (!res.ok) {
@@ -91,7 +96,12 @@ async function sendResendEmail(text: string, subject: string): Promise<void> {
 }
 
 /** Free fallback when Resend is not configured (FormSubmit). */
-async function sendFormSubmitEmail(text: string, subject: string): Promise<void> {
+async function sendFormSubmitEmail(
+  text: string,
+  subject: string,
+  replyTo?: string,
+  source = "Cavatale signup"
+): Promise<void> {
   const to = founderEmail();
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://cavatale.com";
@@ -107,7 +117,8 @@ async function sendFormSubmitEmail(text: string, subject: string): Promise<void>
       _subject: subject,
       _template: "box",
       message: text,
-      source: "Cavatale signup",
+      source,
+      ...(replyTo ? { _replyto: replyTo, email: replyTo } : {}),
     }),
   });
   const body = await res.text().catch(() => "");
@@ -164,6 +175,31 @@ export async function notifyNewSignup(
   }
   const ok = results.some((r) => r.status === "fulfilled");
   return ok ? { sent: true } : { sent: false, reason: "all channels failed" };
+}
+
+/** A note from a signed-in person, delivered to the founder's existing inbox. */
+export async function notifyFounder(input: {
+  subject: string;
+  text: string;
+  replyTo?: string | null;
+}): Promise<{ sent: boolean }> {
+  const replyTo = input.replyTo?.trim() || undefined;
+  const canResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  if (canResend) {
+    try {
+      await sendResendEmail(input.text, input.subject, replyTo);
+      return { sent: true };
+    } catch (e) {
+      console.warn("[founder-mail] resend failed", e);
+    }
+  }
+  try {
+    await sendFormSubmitEmail(input.text, input.subject, replyTo, "Cavatale");
+    return { sent: true };
+  } catch (e) {
+    console.warn("[founder-mail] fallback failed", e);
+    return { sent: false };
+  }
 }
 
 export function isRecentlyCreatedUser(createdAt: string | undefined): boolean {

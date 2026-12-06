@@ -25,6 +25,7 @@ import { WineDetail } from "@/components/WineDetail";
 import { WineFormModal } from "@/components/WineFormModal";
 import { SelectedBottleBar } from "@/components/SelectedBottleBar";
 import { WineList } from "@/components/WineList";
+import { WriteCavataleModal } from "@/components/WriteCavataleModal";
 import { useCellar, wineToDraft } from "@/lib/cellar-store";
 import { useAuth } from "@/lib/auth-store";
 import { downloadWinesXlsx } from "@/lib/export-cellar";
@@ -134,6 +135,7 @@ export default function CavaPage() {
   const [storyHintDismissed, setStoryHintDismissed] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
   const [shareCavaOpen, setShareCavaOpen] = useState(false);
+  const [writeOpen, setWriteOpen] = useState(false);
   const [shareNudgeDismissed, setShareNudgeDismissed] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
@@ -1090,6 +1092,18 @@ export default function CavaPage() {
                   >
                     {t("export.excel")}
                   </button>
+                  {user ? (
+                    <button
+                      type="button"
+                      className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
+                      onClick={() => {
+                        closeMoreMenu();
+                        setWriteOpen(true);
+                      }}
+                    >
+                      {t("cava.writeCavatale")}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-base text-ink hover:bg-[rgba(110,31,44,0.06)]"
@@ -1826,6 +1840,10 @@ export default function CavaPage() {
       <InviteClubCard
         open={inviteClubOpen}
         onClose={() => setInviteClubOpen(false)}
+      />
+      <WriteCavataleModal
+        open={writeOpen}
+        onClose={() => setWriteOpen(false)}
       />
     </main>
   );

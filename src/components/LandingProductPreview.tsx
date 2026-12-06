@@ -58,28 +58,97 @@ function PhoneChrome({
 function ExampleBottle() {
   return (
     <svg
-      viewBox="0 0 100 190"
-      className="pointer-events-none absolute left-1/2 top-[46%] h-[88%] w-auto -translate-x-1/2 -translate-y-1/2"
+      viewBox="0 0 140 248"
+      className="pointer-events-none absolute left-1/2 top-[44%] h-[92%] w-auto -translate-x-1/2 -translate-y-1/2"
       aria-hidden
     >
-      <rect x="34" y="4" width="32" height="7" rx="2" fill="#2a0c14" />
+      <defs>
+        <linearGradient id="lp-glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#1a0a0e" />
+          <stop offset="0.16" stopColor="#6a2432" />
+          <stop offset="0.38" stopColor="#2c1018" />
+          <stop offset="0.62" stopColor="#4a1824" />
+          <stop offset="0.84" stopColor="#14080c" />
+          <stop offset="1" stopColor="#3a1520" />
+        </linearGradient>
+        <linearGradient id="lp-foil" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8d3544" />
+          <stop offset="0.45" stopColor="#5c1a28" />
+          <stop offset="1" stopColor="#3a1018" />
+        </linearGradient>
+        <linearGradient id="lp-label" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fbf6ee" />
+          <stop offset="1" stopColor="#e6d8c4" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="70" cy="234" rx="38" ry="7" fill="rgba(0,0,0,0.38)" />
       <path
-        fill="#3d121c"
-        d="M40 10h20v26c7 2 12 9 12 18v10H28V54c0-9 5-16 12-18V10z"
+        fill="url(#lp-glass)"
+        d="M60 22h20v44c16 12 26 28 28 48v92c0 20-18 28-38 28s-38-8-38-28V114c2-20 12-36 28-48V22z"
       />
       <path
-        fill="#5c1a28"
-        d="M20 64h60c7 12 12 28 12 48v48c0 16-14 24-42 24S8 176 8 160v-48c0-20 5-36 12-48z"
+        fill="rgba(255,252,247,0.22)"
+        d="M46 124c-1 22-1 58 3 86 6 1 10 1 14-1 1-28 0-58-2-86-5-1-10-1-15 1z"
       />
       <path
-        fill="rgba(255,252,247,0.16)"
-        d="M26 78c-1 18-1 48 2 78 10 2 18 2 24-1 2-26 1-54-2-78-8-2-16-2-24 1z"
+        fill="none"
+        stroke="rgba(255,252,247,0.28)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        d="M108 128c2 24 2 52-1 78"
       />
-      <rect x="30" y="102" width="40" height="48" rx="2" fill="#f4efe6" />
-      <rect x="36" y="110" width="20" height="3" rx="1" fill="#7a1929" />
-      <rect x="36" y="118" width="28" height="2" fill="#1c1416" opacity="0.35" />
-      <rect x="36" y="124" width="24" height="2" fill="#1c1416" opacity="0.22" />
-      <rect x="36" y="134" width="16" height="7" rx="1" fill="#7a1929" />
+      <rect x="58" y="8" width="24" height="28" rx="3" fill="url(#lp-foil)" />
+      <rect x="58" y="30" width="24" height="2.2" fill="#c4a574" />
+      <rect x="64" y="12" width="3" height="16" rx="1" fill="rgba(255,252,247,0.28)" />
+      <rect x="44" y="128" width="52" height="68" rx="1.5" fill="url(#lp-label)" />
+      <rect
+        x="46.2"
+        y="130.2"
+        width="47.6"
+        height="63.6"
+        rx="1"
+        fill="none"
+        stroke="#c4a574"
+        strokeWidth="0.7"
+      />
+      <circle cx="70" cy="142" r="5.5" fill="none" stroke="#7a1929" strokeWidth="0.8" />
+      <path
+        d="M70 138.2l1.3 2.6 2.8.4-2 2 .5 2.8-2.6-1.4-2.6 1.4.5-2.8-2-2 2.8-.4z"
+        fill="#7a1929"
+      />
+      <text
+        x="70"
+        y="158"
+        textAnchor="middle"
+        fill="#7a1929"
+        fontSize="6.2"
+        letterSpacing="1.6"
+        fontFamily="var(--font-outfit), Nunito, sans-serif"
+      >
+        CATENA
+      </text>
+      <text
+        x="70"
+        y="172"
+        textAnchor="middle"
+        fill="#1c1416"
+        fontSize="11"
+        fontFamily="var(--font-cormorant), Literata, Georgia, serif"
+      >
+        Malbec
+      </text>
+      <text
+        x="70"
+        y="184"
+        textAnchor="middle"
+        fill="#1c1416"
+        fontSize="6"
+        letterSpacing="0.8"
+        opacity="0.7"
+        fontFamily="var(--font-outfit), Nunito, sans-serif"
+      >
+        MENDOZA · 2021
+      </text>
     </svg>
   );
 }
@@ -97,7 +166,8 @@ function ScanScene({ compact }: { compact?: boolean }) {
           compact ? "min-h-0 flex-1" : "aspect-[3/4]",
         ].join(" ")}
       >
-        <div className="absolute inset-0 bg-[linear-gradient(160deg,#3a2a28_0%,#6a1a28_45%,#2f4234_100%)]" />
+        <div className="absolute inset-0 bg-[#140c0e]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(196,148,110,0.42)_0%,rgba(90,24,36,0.28)_38%,rgba(8,4,6,0.15)_72%)]" />
         <ExampleBottle />
         <div className="absolute inset-[18%] rounded-[8px] border border-dashed border-[rgba(255,252,247,0.55)]" />
         <p className="absolute bottom-2.5 left-2 right-2 z-10 text-center text-[13px] text-[rgba(255,252,247,0.95)] [text-shadow:0_1px_2px_rgba(28,12,16,0.65)]">

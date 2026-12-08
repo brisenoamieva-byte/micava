@@ -105,10 +105,14 @@ export function ratingDelta(
   return Math.round((external - stored) * 10) / 10;
 }
 
-export function formatCheckedAt(iso: string | null): string {
-  if (!iso) return "Nunca";
+export function formatCheckedAt(
+  iso: string | null,
+  locale: "es" | "en" = "en",
+  emptyLabel = ""
+): string {
+  if (!iso) return emptyLabel;
   try {
-    return new Intl.DateTimeFormat("es-MX", {
+    return new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-US", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(iso));

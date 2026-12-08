@@ -45,6 +45,15 @@ export function GoogleAuthButton({
           return;
         }
       }
+      const readyRes = await fetch("/api/auth/google/ready", { cache: "no-store" });
+      const ready = (await readyRes.json()) as { direct?: boolean };
+      if (ready.direct) {
+        window.location.assign(
+          `/api/auth/google?next=${encodeURIComponent(next)}`
+        );
+        return;
+      }
+
       const supabase = createClient();
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
       const { error: err } = await supabase.auth.signInWithOAuth({

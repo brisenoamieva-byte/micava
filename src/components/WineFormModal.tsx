@@ -47,7 +47,7 @@ type Props = {
   onSubmit: (
     draft: WineDraft,
     extras?: { labelImageDataUrl?: string }
-  ) => void;
+  ) => void | boolean | Promise<void | boolean>;
   /** Ask for the story without saving the bottle to a map slot. */
   onRequestStory?: (draft: WineDraft) => void;
 };
@@ -58,9 +58,9 @@ const fieldClass =
 const emptyDraft = (slot = "", cellarId: string | null = null): WineDraft => ({
   name: "",
   winery: "",
-  country: "México",
+  country: "",
   region: "",
-  type: "Tinto",
+  type: "",
   grape: "",
   aging: "",
   vintage: null,
@@ -140,6 +140,7 @@ export function WineFormModal({
   /** User chose to save before market enrich finishes. */
   const [skipPriceWait, setSkipPriceWait] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [scanHint, setScanHint] = useState("");
   const [labelImageDataUrl, setLabelImageDataUrl] = useState<string | null>(
@@ -311,17 +312,25 @@ export function WineFormModal({
     }
 
     try {
-      const { status, payload } = await fetchScanLabel(urls, abort.signal);
+      const { status, payload } = await fetchScanLabel(
+        urls,
+        abort.signal,
+        locale
+      );
       const primaryLabel = urls[0] ?? null;
 
       if (status === 422 && payload.fields) {
         const patch = scanFieldsToDraftPatch(payload.fields);
         setDraft((prev) => {
-          const merged = mergeScanPatchIntoDraft(prev, {
-            ...patch,
-            name: patch.name || prev.name,
-            winery: patch.winery || prev.winery,
-          });
+          const merged = mergeScanPatchIntoDraft(
+            prev,
+            {
+              ...patch,
+              name: patch.name || prev.name,
+              winery: patch.winery || prev.winery,
+            },
+            payload.fields.confidence
+          );
           return {
             ...merged,
             cellarId: prev.cellarId ?? activeCellarId,
@@ -355,7 +364,7 @@ export function WineFormModal({
       const patch = scanFieldsToDraftPatch(fields);
       let proposedPrice: number | null = null;
       setDraft((prev) => {
-        const merged = mergeScanPatchIntoDraft(prev, patch);
+        const merged = mergeScanPatchIntoDraft(prev, patch, fields.confidence);
         proposedPrice =
           prev.price == null && patch.price != null ? patch.price : null;
         return {
@@ -412,7 +421,7 @@ export function WineFormModal({
                   : null;
               const tookPrice = prev.price == null && enrichPatch.price != null;
               return {
-                ...mergeScanPatchIntoDraft(prev, enrichPatch),
+                ...mergeScanPatchIntoDraft(prev, enrichPatch, fields.confidence),
                 priceCurrency: tookPrice ? scanCurrency : prev.priceCurrency,
               };
             });
@@ -450,8 +459,9 @@ export function WineFormModal({
     }
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
     if (!draft.name.trim()) {
       setError(t("wine.nameRequired"));
       return;
@@ -471,20 +481,28 @@ export function WineFormModal({
       }
     }
 
-    onSubmit(
-      {
-        ...draft,
-        cellarId:
-          loc.slot === "abajo" || !loc.slot
-            ? null
-            : draft.cellarId ?? activeCellarId,
-        location: loc.slot ?? "",
-      },
-      labelImageDataUrl
-        ? { labelImageDataUrl }
-        : undefined
-    );
-    onClose();
+    setSaving(true);
+    setError("");
+    try {
+      const result = await onSubmit(
+        {
+          ...draft,
+          cellarId:
+            loc.slot === "abajo" || !loc.slot
+              ? null
+              : draft.cellarId ?? activeCellarId,
+          location: loc.slot ?? "",
+        },
+        labelImageDataUrl ? { labelImageDataUrl } : undefined
+      );
+      if (result === false) {
+        setError(t("cava.cloudSaveFailedShort"));
+        return;
+      }
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   }
 
   const showingPick = !editing && step === "pick";
@@ -853,13 +871,10 @@ export function WineFormModal({
                 </span>
                 <select
                   className={fieldClass}
-                  value={
-                    (BOTTLE_TYPES as readonly string[]).includes(draft.type)
-                      ? draft.type
-                      : draft.type || "Tinto"
-                  }
+                  value={draft.type}
                   onChange={(e) => patch("type", e.target.value)}
                 >
+                  <option value="">{t("wine.choose")}</option>
                   <optgroup label={t("wine.typeGroupWine")}>
                     {WINE_TYPES.map((typeValue) => (
                       <option key={typeValue} value={typeValue}>
@@ -1073,6 +1088,7 @@ export function WineFormModal({
                   value={draft.country}
                   onChange={(e) => patch("country", e.target.value)}
                 >
+                  <option value="">{t("wine.choose")}</option>
                   {Object.keys(countryFlagEmoji).map((c) => (
                     <option key={c} value={c}>
                       {countryFlagEmoji[c]} {countryDisplayName(c, locale)}
@@ -1214,7 +1230,9 @@ export function WineFormModal({
                 type="submit"
                 className="btn btn-primary min-h-[44px]"
                 disabled={
-                  scanning || (!editing && enriching && !skipPriceWait)
+                  saving ||
+                  scanning ||
+                  (!editing && enriching && !skipPriceWait)
                 }
               >
                 {editing

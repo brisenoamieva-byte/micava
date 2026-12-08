@@ -63,7 +63,14 @@ Prioridad narrativa (en este orden):
 3) Nunca un folleto genérico de la DO ni marketing vacío.
 
 Responde SOLO con JSON válido (sin markdown) con estas claves:
-ratingEvidence, ratingParts, cavataleRating, vivino, price, confidence, summary, curiosity, talkHook, pairings, pairingNote.
+ratingEvidence, ratingParts, cavataleRating, vivino, price, confidence, summary, curiosity, talkHook, pairings, pairingNote, originWinery, originCountry, originRegion, originType.
+
+Identidad de la botella (para rellenar la ficha si el usuario la dejó vacía):
+- originWinery: productor real, o "" si no estás seguro.
+- originCountry: país de ESTA botella. Nombre en español de un país vinícola conocido (México, Francia, Líbano, Italia…), o "" si no estás seguro. No uses el país del usuario.
+- originRegion: DO / valle / appellation, o "".
+- originType: exactamente uno de Tinto | Blanco | Rosado | Espumoso | Ron | Whisky | Tequila | Mezcal | Gin | Cognac | Otro destilado, o "" si no estás seguro.
+Si la ficha ya trae bodega, país, región o tipo, repítelos solo si son correctos. Si están vacíos o son un valor por defecto que contradice la botella, escribe el dato real.
 
 ${CAVATALE_RATING_RUBRIC_PROMPT}
 
@@ -146,7 +153,7 @@ Escribe summary, curiosity, talkHook, pairingNote y cada ítem de pairings en es
 const LANG_EN = `
 
 OUTPUT LANGUAGE (required):
-Write summary, curiosity, talkHook, pairingNote, and every pairings item in natural English (US/international wine table tone). Keep dish names concrete and appropriate to the user's market (see market block). Do not default to Mexico-only regional dishes unless the market is Mexico. Do not write Spanish in those fields.`;
+Write summary, curiosity, talkHook, pairingNote, and every pairings item in natural English (US/international wine table tone). Keep dish names concrete and appropriate to the user's market (see market block). Do not default to Mexico-only regional dishes unless the market is Mexico. Do not write Spanish in those fields. originCountry stays the Spanish country name (or "").`;
 
 function resolveLocale(raw: Body["locale"]): "es" | "en" {
   const m = typeof raw === "string" ? raw.trim().toLowerCase() : "";
@@ -246,6 +253,7 @@ Dame JSON con:
 2) ratingParts opcional; cavataleRating libre lo IGNORA el servidor.
 3) summary (historia veraz; NUNCA abrir con denominación/región genérica; NUNCA inventar gente), curiosity, ${talkHookHint}, pairings + pairingNote.
 4) vivino solo si lo conoces bien; price siempre null (precio lo busca el servidor con web search).
+5) originWinery, originCountry, originRegion, originType: la identidad real de la botella. originCountry en español (Líbano, no Lebanon) o "" si no estás seguro. No inventes.
 No metas Vivino en los textos narrativos.
 ${mode === "encounter" ? ENCOUNTER_TALKHOOK_BIAS : ""}
 Ficha:\n\n${identity}`;

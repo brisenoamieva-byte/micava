@@ -118,12 +118,14 @@ export function parseScanLabelResult(raw: unknown): ScanLabelFields {
     if (price <= 0 || price > 1_000_000) price = null;
   }
 
+  const countryRaw = asString(o.country);
+  const typeRaw = asString(o.type);
   return {
     name: asString(o.name),
     winery: asString(o.winery),
-    country: normalizeCountry(asString(o.country)),
+    country: countryRaw ? normalizeCountry(countryRaw) : "",
     region: asString(o.region),
-    type: normalizeBottleType(asString(o.type)) as WineType,
+    type: (typeRaw ? normalizeBottleType(typeRaw) : "") as WineType,
     grape: asString(o.grape),
     aging: asString(o.aging),
     vintage,
@@ -158,11 +160,16 @@ export function scanFieldsToDraftPatch(
  */
 export function mergeScanPatchIntoDraft(
   prev: WineDraft,
-  patch: Pick<WineDraft, (typeof SCAN_CATALOG_KEYS)[number]>
+  patch: Pick<WineDraft, (typeof SCAN_CATALOG_KEYS)[number]>,
+  confidence?: string | null
 ): WineDraft {
+  const safe =
+    confidence === "low"
+      ? { ...patch, country: prev.country, type: prev.type }
+      : patch;
   return {
     ...prev,
-    ...patch,
+    ...safe,
     vintage: prev.vintage != null ? prev.vintage : patch.vintage,
     vivino: prev.vivino != null ? prev.vivino : patch.vivino,
     price: prev.price != null ? prev.price : patch.price,
@@ -216,7 +223,8 @@ export const MAX_SCAN_LABEL_IMAGES = 2;
 
 export async function fetchScanLabel(
   imageDataUrls: string | string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  locale?: string | null
 ): Promise<{
   status: number;
   payload: ScanLabelApiSuccess & { error?: string };
@@ -225,18 +233,23 @@ export async function fetchScanLabel(
     .map((u) => u.trim())
     .filter((u) => u.startsWith("data:image/"))
     .slice(0, MAX_SCAN_LABEL_IMAGES);
+  const en = locale === "en";
   if (urls.length === 0) {
-    throw new Error("Falta al menos una imagen de la etiqueta.");
+    throw new Error(
+      en
+        ? "Add at least one photo of the label."
+        : "Falta al menos una imagen de la etiqueta."
+    );
   }
 
   const res = await fetch("/api/scan-label", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(
-      urls.length === 1
-        ? { imageDataUrl: urls[0], imageDataUrls: urls }
-        : { imageDataUrls: urls }
-    ),
+    body: JSON.stringify({
+      ...(urls.length === 1 ? { imageDataUrl: urls[0] } : {}),
+      imageDataUrls: urls,
+      locale: locale === "en" ? "en" : "es",
+    }),
     signal,
   });
   const raw = await res.text();
@@ -262,10 +275,16 @@ export async function fetchScanLabel(
   } catch {
     throw new Error(
       res.status === 504 || res.status === 408
-        ? "El escaneo tardó demasiado. Intenta de nuevo con mejor luz."
+        ? en
+          ? "The scan took too long. Try again with better light."
+          : "El escaneo tardó demasiado. Intenta de nuevo con mejor luz."
         : res.ok
-          ? "La IA respondió en un formato inesperado. Reintenta."
-          : "El servidor falló al escanear. Reintenta en un momento."
+          ? en
+            ? "The scan came back in an unexpected format. Try again."
+            : "La IA respondió en un formato inesperado. Reintenta."
+          : en
+            ? "The server failed while scanning. Try again in a moment."
+            : "El servidor falló al escanear. Reintenta en un momento."
     );
   }
   return { status: res.status, payload };

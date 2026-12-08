@@ -250,6 +250,17 @@ export const es = {
     bottleDetail: "Detalle de botella",
     savedCloud: "Los cambios se guardan en la nube.",
     savedCloudEmail: "Guardado en la nube · {email}",
+    cloudSaved: "Guardado en la nube",
+    cloudChangeSaved: "Cambio guardado en la nube",
+    cloudLogSaved: "Guardado en tu bitácora",
+    cloudSaveFailed:
+      "No se pudo guardar en la nube: {detail}. Puede perderse al recargar.",
+    cloudSaveFailedShort:
+      "No se guardó la botella. Sigue en el formulario; inténtalo otra vez.",
+    cloudDeleteFailed:
+      "No se pudo borrar en la nube: {detail}. Revisa al recargar.",
+    cloudHistoryFailed: "No se pudo guardar el historial: {detail}.",
+    cloudLogFailed: "No se pudo guardar el encuentro: {detail}.",
     navLabel: "Navegación de cava",
     offlineBanner:
       "Sin conexión — los cambios se quedan en este dispositivo hasta que vuelvas a la red.",
@@ -509,6 +520,11 @@ export const es = {
     purchasePriceHint: "Para ver plusvalía vs. mercado en Resumen.",
     nameRequired: "El nombre del vino es obligatorio.",
     countryRequired: "Indica el país.",
+    choose: "Elegir",
+    checkedNever: "Nunca",
+    confidenceConfirmed: "Confirmado",
+    confidenceLikely: "Probable",
+    confidenceUncertain: "Inseguro",
     slotTaken: "El slot {slot} ya está ocupado por {name}.",
     firstBottle: "Tu primera botella",
     whichBottle: "¿Qué botella sumas?",

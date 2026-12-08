@@ -90,11 +90,14 @@ function badRequest(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
-async function readImageDataUrls(request: Request): Promise<string[]> {
+async function readImageDataUrls(
+  request: Request
+): Promise<{ urls: string[]; locale: "en" | "es" }> {
   const contentType = request.headers.get("content-type") ?? "";
 
   if (contentType.includes("multipart/form-data")) {
     const form = await request.formData();
+    const locale = scanLocale(form.get("locale"));
     const files = [
       form.get("image"),
       form.get("image2"),
@@ -116,12 +119,13 @@ async function readImageDataUrls(request: Request): Promise<string[]> {
       const mime = file.type === "image/jpg" ? "image/jpeg" : file.type;
       urls.push(`data:${mime};base64,${buf.toString("base64")}`);
     }
-    return urls;
+    return { urls, locale };
   }
 
   const body = (await request.json()) as {
     imageDataUrl?: string;
     imageDataUrls?: unknown;
+    locale?: unknown;
   };
   const fromArray = Array.isArray(body.imageDataUrls)
     ? body.imageDataUrls.filter(
@@ -146,7 +150,7 @@ async function readImageDataUrls(request: Request): Promise<string[]> {
       throw new Error("La imagen es demasiado grande.");
     }
   }
-  return urls;
+  return { urls, locale: scanLocale(body.locale) };
 }
 
 function parseVisionExtras(raw: unknown): EnrichHint {
@@ -160,38 +164,77 @@ function parseVisionExtras(raw: unknown): EnrichHint {
   };
 }
 
+function scanLocale(raw: unknown): "en" | "es" {
+  const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (value === "en" || value.startsWith("en")) return "en";
+  return "es";
+}
+
 function applyMethodNote(
   fields: ScanLabelFields,
-  matchMethod?: string
+  matchMethod: string | undefined,
+  locale: "en" | "es"
 ): ScanLabelFields {
+  const en = locale === "en";
   const methodNote =
     matchMethod === "visual"
-      ? "Identificado por diseño visual"
+      ? en
+        ? "Identified from the visual design"
+        : "Identificado por diseño visual"
       : matchMethod === "mixed"
-        ? "Identificado por texto + diseño"
+        ? en
+          ? "Identified from the text and the design"
+          : "Identificado por texto + diseño"
         : matchMethod === "text"
-          ? "Identificado por texto de etiqueta"
+          ? en
+            ? "Identified from the label text"
+            : "Identificado por texto de etiqueta"
           : "";
 
-  if (!methodNote || fields.notes.includes("Identificado")) return fields;
+  if (
+    !methodNote ||
+    fields.notes.includes("Identificado") ||
+    fields.notes.includes("Identified")
+  ) {
+    return fields;
+  }
   return {
     ...fields,
     notes: [methodNote, fields.notes].filter(Boolean).join(" · ").slice(0, 280),
   };
 }
 
+function visionLanguageBlock(locale: "en" | "es"): string {
+  if (locale === "en") {
+    return `
+
+OUTPUT LANGUAGE (required):
+Write notes in natural English. country must stay one of the Spanish names in the list above. type stays the Spanish enum (Tinto, Blanco, Rosado, Espumoso, Ron, Whisky, Tequila, Mezcal, Gin, Cognac, Otro destilado). Do not write the explanation in Spanish.`;
+  }
+  return `
+
+IDIOMA: escribe notes en español. country sigue siendo un nombre de la lista.`;
+}
+
 async function visionIdentify(
   llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
-  imageDataUrls: string[]
+  imageDataUrls: string[],
+  locale: "en" | "es"
 ): Promise<{
   fields: ScanLabelFields;
   extras: EnrichHint;
   usage: KimiTokenUsage | null;
 }> {
   const multi = imageDataUrls.length > 1;
-  const userText = multi
-    ? "Hay 2 fotos de la misma botella: la primera es el FRENTE (etiqueta) y la segunda el REVERSO (contraetiqueta). Combina ambas. Prioriza la contraetiqueta para grape/aging/vintage. Si no lees la añada con claridad, vintage=null (no inventes). Completa el JSON con matchMethod y searchQuery; vivino/price solo si estás seguro."
-    : "Identifica este vino por el frente. Si casi no hay texto, usa la huella visual (arte, colores, logo). Si no ves la añada impresa, vintage=null — no inventes un año típico. Completa el JSON con matchMethod y searchQuery; vivino/price solo si estás seguro.";
+  const userText =
+    locale === "en"
+      ? multi
+        ? "Two photos of the same bottle: the first is the FRONT label and the second is the BACK label. Combine them. Prefer the back label for grape, aging and vintage. If the vintage is not clearly printed, vintage=null. Do not invent a year. Fill the JSON, including matchMethod and searchQuery. Set vivino and price only when you are sure. Write notes in English."
+        : "Identify this bottle from the front label. If there is almost no text, use the visual design (art, colors, logo). If the vintage is not printed, vintage=null. Do not invent a typical year. Fill the JSON, including matchMethod and searchQuery. Set vivino and price only when you are sure. Write notes in English."
+      : multi
+        ? "Hay 2 fotos de la misma botella: la primera es el FRENTE (etiqueta) y la segunda el REVERSO (contraetiqueta). Combina ambas. Prioriza la contraetiqueta para grape/aging/vintage. Si no lees la añada con claridad, vintage=null (no inventes). Completa el JSON con matchMethod y searchQuery; vivino/price solo si estás seguro. Escribe notes en español."
+        : "Identifica este vino por el frente. Si casi no hay texto, usa la huella visual (arte, colores, logo). Si no ves la añada impresa, vintage=null — no inventes un año típico. Completa el JSON con matchMethod y searchQuery; vivino/price solo si estás seguro. Escribe notes en español.";
+  const system = VISION_SYSTEM + visionLanguageBlock(locale);
 
   let content: string;
   let usage: KimiTokenUsage | null;
@@ -200,7 +243,7 @@ async function visionIdentify(
     const out = await geminiGenerateJson({
       apiKey: llm.apiKey,
       model: llm.model,
-      system: VISION_SYSTEM,
+      system,
       userText,
       images: imageDataUrls,
       maxTokens: 2048,
@@ -227,7 +270,7 @@ async function visionIdentify(
         response_format: { type: "json_object" },
         max_tokens: 2048,
         messages: [
-          { role: "system", content: VISION_SYSTEM },
+          { role: "system", content: system },
           {
             role: "user",
             content: [...imageParts, { type: "text", text: userText }],
@@ -279,8 +322,11 @@ export async function POST(request: Request) {
   }
 
   let imageDataUrls: string[];
+  let locale: "en" | "es" = "es";
   try {
-    imageDataUrls = await readImageDataUrls(request);
+    const parsed = await readImageDataUrls(request);
+    imageDataUrls = parsed.urls;
+    locale = parsed.locale;
   } catch (e) {
     return badRequest(e instanceof Error ? e.message : "Imagen inválida.");
   }
@@ -293,7 +339,7 @@ export async function POST(request: Request) {
     usage: KimiTokenUsage | null;
   };
   try {
-    vision = await visionIdentify(llm, imageDataUrls);
+    vision = await visionIdentify(llm, imageDataUrls, locale);
     sessionUsage = addKimiUsage(sessionUsage, vision.usage);
   } catch (primaryError) {
     const errUsage =
@@ -310,7 +356,7 @@ export async function POST(request: Request) {
         primaryError instanceof Error ? primaryError.message : primaryError
       );
       try {
-        vision = await visionIdentify(kimiFallback, imageDataUrls);
+        vision = await visionIdentify(kimiFallback, imageDataUrls, locale);
         sessionUsage = addKimiUsage(sessionUsage, vision.usage);
         usedModel = kimiFallback.model;
       } catch (fallbackError) {
@@ -359,7 +405,11 @@ export async function POST(request: Request) {
     }
   }
 
-  const fields = applyMethodNote(vision.fields, vision.extras.matchMethod);
+  const fields = applyMethodNote(
+    vision.fields,
+    vision.extras.matchMethod,
+    locale
+  );
 
   await recordKimiUsage({
     userId: guard.userId,
@@ -373,7 +423,9 @@ export async function POST(request: Request) {
       {
         error:
           fields.notes ||
-          "No pude identificar el vino (ni por texto ni por diseño). Prueba más luz, de frente, o la contraetiqueta.",
+          (locale === "en"
+            ? "Couldn't identify the bottle from the text or the design. Try more light, a straight-on photo, or the back label."
+            : "No pude identificar el vino (ni por texto ni por diseño). Prueba más luz, de frente, o la contraetiqueta."),
         fields,
         needsEnrich: false,
       },

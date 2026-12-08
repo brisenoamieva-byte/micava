@@ -356,6 +356,10 @@ export const RESEARCH_WINE_RESPONSE_SCHEMA: Record<string, unknown> = {
     talkHook: { type: "STRING" },
     pairings: { type: "ARRAY", items: { type: "STRING" } },
     pairingNote: { type: "STRING" },
+    originWinery: { type: "STRING" },
+    originCountry: { type: "STRING" },
+    originRegion: { type: "STRING" },
+    originType: { type: "STRING" },
   },
   required: [
     "ratingEvidence",

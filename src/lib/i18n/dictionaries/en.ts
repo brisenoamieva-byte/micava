@@ -261,6 +261,17 @@ export const en = {
     bottleDetail: "Bottle details",
     savedCloud: "Changes are saved to the cloud.",
     savedCloudEmail: "Saved to the cloud · {email}",
+    cloudSaved: "Saved to the cloud",
+    cloudChangeSaved: "Change saved to the cloud",
+    cloudLogSaved: "Saved to your log",
+    cloudSaveFailed:
+      "Couldn't save to the cloud: {detail}. It may disappear if you reload.",
+    cloudSaveFailedShort:
+      "The bottle was not saved. It's still in the form — try again.",
+    cloudDeleteFailed:
+      "Couldn't delete in the cloud: {detail}. Check after you reload.",
+    cloudHistoryFailed: "Couldn't save the history: {detail}.",
+    cloudLogFailed: "Couldn't save the story: {detail}.",
     navLabel: "Cellar navigation",
     offlineBanner:
       "You're offline — changes stay on this device until you're back online.",
@@ -521,6 +532,11 @@ export const en = {
     purchasePriceHint: "Shows gain vs market on Pulse.",
     nameRequired: "Wine name is required.",
     countryRequired: "Enter the country.",
+    choose: "Choose",
+    checkedNever: "Never",
+    confidenceConfirmed: "Confirmed",
+    confidenceLikely: "Likely",
+    confidenceUncertain: "Uncertain",
     slotTaken: "Slot {slot} is already taken by {name}.",
     firstBottle: "Your first bottle",
     whichBottle: "Which bottle are you adding?",
@@ -1037,7 +1053,7 @@ export const en = {
     droppingName: "Dropping · {name}",
     droppingHint: "Drop on the new slot or in Below / out.",
     moveHintTouch:
-      "Tap the bottle. Then choose Move and tap the new slot. + adds a bottle.",
+      "Tap a bottle to open it. Tap + to add. To move: tap the bottle, then Move, then the new slot.",
     moveHintDesktop:
       "To move: drag the bottle to the new slot (or Below / out). Click = view · + = add.",
     sendBelowOut: "Send below / out",

@@ -83,6 +83,21 @@ function cellMeta(wine: Wine): string {
   return bits[0] ?? "";
 }
 
+function useNarrowMap() {
+  const [narrow, setNarrow] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.matchMedia("(max-width: 720px)").matches;
+  });
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 720px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return narrow;
+}
+
 function useTouchMoveUi() {
   const [touchUi, setTouchUi] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -350,6 +365,8 @@ export function CellarMap({
   const t = useT();
   const { locale } = useLocale();
   const touchUi = useTouchMoveUi();
+  const narrowMap = useNarrowMap();
+  const tapHint = touchUi || narrowMap;
   const [expanded, setExpanded] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -422,7 +439,7 @@ export function CellarMap({
         `[data-wine-id="${CSS.escape(focusWineId)}"]`
       ) as HTMLElement | null;
       if (!el) return;
-      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
       el.classList.remove("map-focus-pulse");
       // Restart CSS animation if the same bottle is located again.
       void el.offsetWidth;
@@ -430,7 +447,7 @@ export function CellarMap({
       window.setTimeout(() => el.classList.remove("map-focus-pulse"), 2600);
     }, 120);
     return () => window.clearTimeout(id);
-  }, [focusWineId, focusToken, cellarId, cols, rows]);
+  }, [focusWineId, focusToken, cellarId, cols, rows, wines.length]);
 
   function dismissMoveHint() {
     setShowMoveHint(false);
@@ -652,7 +669,11 @@ export function CellarMap({
 
   const gridInner = (
     <div
-      className="grid min-w-[640px] gap-1 sm:min-w-[760px] sm:gap-1.5"
+      className={
+        narrowMap
+          ? "grid w-full min-w-0 gap-0.5"
+          : "grid min-w-[640px] gap-1 sm:min-w-[760px] sm:gap-1.5"
+      }
       style={{
         gridTemplateColumns: `20px repeat(${cols}, minmax(0, 1fr))`,
       }}
@@ -766,7 +787,7 @@ export function CellarMap({
           {showMoveHint && onPickForMove ? (
             <div className="flex items-start justify-between gap-3 rounded-[10px] border border-[rgba(110,31,44,0.22)] bg-[rgba(122,36,48,0.05)] px-3 py-2">
               <p className="text-xs leading-relaxed text-ink sm:text-[13px]">
-                {touchUi ? t("map.moveHintTouch") : t("map.moveHintDesktop")}
+                {tapHint ? t("map.moveHintTouch") : t("map.moveHintDesktop")}
               </p>
               <button
                 type="button"

@@ -13,6 +13,7 @@ import {
 import { wineIdentityKey } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth-store";
 import {
+  mergeResearchIntoWine,
   withKimiDefaults,
   type KimiResearch,
 } from "@/lib/kimi-research";
@@ -123,6 +124,14 @@ type CellarContextValue = {
   /** Live `navigator.onLine` (true until first client check if SSR). */
   isOnline: boolean;
   addWine: (draft: WineDraft) => Wine;
+  /**
+   * Insert a bottle only after the cloud upsert succeeds.
+   * Returns null when the server rejects the save (nothing is shown on the map).
+   */
+  addWineConfirmed: (
+    draft: WineDraft,
+    research?: KimiResearch | null
+  ) => Promise<Wine | null>;
   /** Batch add (CSV import) — one state update, parallel remote upserts. */
   addWines: (drafts: WineDraft[]) => Wine[];
   updateWine: (id: string, draft: WineDraft) => void;
@@ -235,7 +244,7 @@ function draftToWine(draft: WineDraft, id: string, existing?: Wine): Wine {
     row: loc.row,
     country: draft.country.trim(),
     region: draft.region.trim(),
-    type: draft.type.trim() || "Tinto",
+    type: draft.type.trim(),
     winery: draft.winery.trim(),
     name: draft.name.trim(),
     aging: draft.aging.trim(),
@@ -382,6 +391,8 @@ export function wineToDraft(wine: Wine): WineDraft {
 export function CellarProvider({ children }: { children: ReactNode }) {
   const { user, ready: authReady, configured } = useAuth();
   const [wines, setWines] = useState<Wine[]>([]);
+  const winesRef = useRef<Wine[]>([]);
+  winesRef.current = wines;
   const [history, setHistory] = useState<CellarLogEntry[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
   const [cellars, setCellars] = useState<CellarUnit[]>([]);
@@ -433,7 +444,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reportSyncOk = useCallback(
-    (message = "Guardado en la nube") => {
+    (message = "cloud-saved") => {
       setSyncError(null);
       if (!allowSyncOkRef.current) return;
       setSyncOk(message);
@@ -463,9 +474,9 @@ export function CellarProvider({ children }: { children: ReactNode }) {
   const priceMetaColumnsRef = useRef(true);
   const purchasePriceColumnsRef = useRef(true);
 
-  const upsertWineRemote = useCallback(async (wine: Wine, userId: string) => {
-    if (!isSupabaseConfigured()) return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  const upsertWineRemote = useCallback(async (wine: Wine, userId: string): Promise<boolean> => {
+    if (!isSupabaseConfigured()) return true;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return true;
 
     const run = async () => {
       const supabase = createClient();
@@ -660,12 +671,11 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         ));
       }
       if (error) {
-        reportSyncError(
-          `No se pudo guardar en la nube: ${syncErrorMessage(error)}. Los cambios pueden perderse al recargar.`
-        );
-      } else {
-        reportSyncOk();
+        reportSyncError(`cloud-save-failed\n${syncErrorMessage(error)}`);
+        return false;
       }
+      reportSyncOk();
+      return true;
     };
 
     const queued = wineUpsertChainRef.current.then(run, run);
@@ -673,7 +683,12 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       () => undefined,
       () => undefined
     );
-    await queued;
+    try {
+      return await queued;
+    } catch {
+      reportSyncError("cloud-save-failed\n");
+      return false;
+    }
   }, [reportSyncError, reportSyncOk]);
 
   const deleteWineRemote = useCallback(async (id: string, userId: string) => {
@@ -686,11 +701,9 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       .eq("user_id", userId)
       .eq("id", id);
     if (error) {
-      reportSyncError(
-        `No se pudo borrar en la nube: ${error.message}. Revisa al recargar.`
-      );
+      reportSyncError(`cloud-delete-failed\n${error.message}`);
     } else {
-      reportSyncOk("Cambio guardado en la nube");
+      reportSyncOk("cloud-change");
     }
   }, [reportSyncError, reportSyncOk]);
 
@@ -705,9 +718,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
           onConflict: "user_id,id",
         });
       if (error) {
-        reportSyncError(
-          `No se pudo guardar el historial: ${error.message}.`
-        );
+        reportSyncError(`cloud-history-failed\n${error.message}`);
       }
     },
     [reportSyncError]
@@ -730,11 +741,9 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (error) {
-        reportSyncError(
-          `No se pudo guardar el encuentro: ${error.message}.`
-        );
+        reportSyncError(`cloud-log-failed\n${error.message}`);
       } else {
-        reportSyncOk("Guardado en tu bitácora");
+        reportSyncOk("cloud-log");
       }
     },
     [reportSyncError, reportSyncOk]
@@ -853,16 +862,12 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       }
 
       if (error) {
-        reportSyncError(
-          `No se pudo guardar en la nube: ${syncErrorMessage(error)}. Los cambios pueden perderse al recargar.`
-        );
+        reportSyncError(`cloud-save-failed\n${syncErrorMessage(error)}`);
         return;
       }
       setSyncError(null);
     } catch (e) {
-      reportSyncError(
-        `No se pudo guardar en la nube: ${syncErrorMessage(e)}. Los cambios pueden perderse al recargar.`
-      );
+      reportSyncError(`cloud-save-failed\n${syncErrorMessage(e)}`);
     }
   }, [reportSyncError]);
 
@@ -1032,6 +1037,37 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     [activeCellarId, upsertWineRemote]
   );
 
+  const addWineConfirmed = useCallback(
+    async (draft: WineDraft, research?: KimiResearch | null) => {
+      const withCellar = {
+        ...draft,
+        cellarId:
+          draft.location === "abajo" || !draft.location
+            ? null
+            : draft.cellarId ?? activeCellarId,
+      };
+      let wine = draftToWine(withCellar, createId(winesRef.current));
+      if (research) wine = mergeResearchIntoWine(wine, research);
+      const uid = userIdRef.current;
+      const mustConfirm =
+        Boolean(uid) &&
+        isSupabaseConfigured() &&
+        (typeof navigator === "undefined" || navigator.onLine);
+      if (mustConfirm && uid) {
+        const ok = await upsertWineRemote(wine, uid);
+        if (!ok) return null;
+      }
+      setWines((prev) => {
+        if (prev.some((w) => w.id === wine.id)) return prev;
+        const next = [wine, ...prev];
+        winesRef.current = next;
+        return next;
+      });
+      return wine;
+    },
+    [activeCellarId, upsertWineRemote]
+  );
+
   const addWines = useCallback(
     (drafts: WineDraft[]) => {
       if (!drafts.length) return [];
@@ -1118,66 +1154,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         const key = wineIdentityKey(source);
         const nextList = prev.map((w) => {
           if (wineIdentityKey(w) !== key) return w;
-          return {
-            ...w,
-            // Prefer research score; keep existing if research returned null.
-            cavataleRating:
-              research.cavataleRating != null
-                ? research.cavataleRating
-                : w.cavataleRating,
-            cavataleParts:
-              research.cavataleParts != null
-                ? research.cavataleParts
-                : research.cavataleRating != null
-                  ? null
-                  : w.cavataleParts,
-            cavataleEvidence:
-              research.cavataleEvidence != null
-                ? research.cavataleEvidence
-                : research.cavataleRating != null
-                  ? null
-                  : w.cavataleEvidence,
-            kimiVivino: research.kimiVivino,
-            kimiPrice: research.kimiPrice,
-            kimiPriceCurrency:
-              research.kimiPrice != null
-                ? research.kimiPriceCurrency ?? "MXN"
-                : w.kimiPriceCurrency,
-            kimiPriceSource:
-              research.kimiPrice != null
-                ? research.kimiPriceSource ?? "research"
-                : w.kimiPriceSource,
-            kimiPriceConfidence:
-              research.kimiPrice != null
-                ? research.kimiPriceConfidence ?? research.kimiConfidence
-                : w.kimiPriceConfidence,
-            kimiPriceNotes:
-              research.kimiPrice != null
-                ? research.kimiPriceNotes?.trim()
-                  ? research.kimiPriceNotes.trim().slice(0, 280)
-                  : w.kimiPriceNotes
-                : w.kimiPriceNotes,
-            kimiPriceCheckedAt:
-              research.kimiPrice != null
-                ? research.kimiCheckedAt
-                : w.kimiPriceCheckedAt,
-            kimiSummary: research.kimiSummary,
-            kimiCuriosity: research.kimiCuriosity,
-            kimiTalkHook: research.kimiTalkHook,
-            kimiPairings: research.kimiPairings,
-            kimiPairingNote: research.kimiPairingNote,
-            kimiCheckedAt: research.kimiCheckedAt,
-            kimiConfidence: research.kimiConfidence,
-            // Prefill empty ficha price from Kimi; never overwrite a user value.
-            price:
-              w.price == null && research.kimiPrice != null
-                ? research.kimiPrice
-                : w.price,
-            priceCurrency:
-              w.price == null && research.kimiPrice != null
-                ? research.kimiPriceCurrency ?? "MXN"
-                : w.priceCurrency,
-          };
+          return mergeResearchIntoWine(w, research);
         });
         touched = nextList.filter((w) => wineIdentityKey(w) === key);
         return nextList;
@@ -1554,7 +1531,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         winery: (input.winery ?? "").trim(),
         country: (input.country ?? "").trim(),
         region: (input.region ?? "").trim(),
-        type: (input.type ?? "").trim() || "Tinto",
+        type: (input.type ?? "").trim(),
         grape: (input.grape ?? "").trim(),
         aging: (input.aging ?? "").trim(),
         vintage: input.vintage ?? null,
@@ -1856,6 +1833,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       clearSyncOk,
       isOnline,
       addWine,
+      addWineConfirmed,
       addWines,
       updateWine,
       verifyWineRating,
@@ -1893,6 +1871,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       clearSyncOk,
       isOnline,
       addWine,
+      addWineConfirmed,
       addWines,
       updateWine,
       verifyWineRating,

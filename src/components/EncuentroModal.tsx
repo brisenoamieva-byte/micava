@@ -8,6 +8,7 @@ import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import {
   assessKimiStoryQuality,
   emptyKimiResearch,
+  fillIdentityFromStory,
   type KimiResearch,
 } from "@/lib/kimi-research";
 import {
@@ -31,7 +32,10 @@ type Props = {
   /** After bitácora save, optionally open Agregar with this identity. */
   onAlsoAddToCava?: (
     draft: WineDraft,
-    extras?: { labelImageDataUrl?: string | null }
+    extras?: {
+      labelImageDataUrl?: string | null;
+      research?: KimiResearch | null;
+    }
   ) => void;
   /** Prefill from another flow (e.g. Agregar → Contar historia sin guardar). */
   prefill?: EncounterDraft | WineDraft | null;
@@ -43,9 +47,9 @@ const fieldClass =
 const emptyIdentity = (): EncounterDraft => ({
   name: "",
   winery: "",
-  country: "México",
+  country: "",
   region: "",
-  type: "Tinto",
+  type: "",
   grape: "",
   aging: "",
   vintage: null,
@@ -83,9 +87,9 @@ function draftToIdentity(
   return {
     name: draft.name ?? "",
     winery: draft.winery ?? "",
-    country: draft.country || "México",
+    country: draft.country ?? "",
     region: draft.region ?? "",
-    type: draft.type || "Tinto",
+    type: draft.type ?? "",
     grape: draft.grape ?? "",
     aging: draft.aging ?? "",
     vintage: draft.vintage ?? null,
@@ -178,11 +182,19 @@ export function EncuentroModal({
     const timeoutId = window.setTimeout(() => abort.abort(), 45_000);
 
     try {
-      const { status, payload } = await fetchScanLabel(urls, abort.signal);
+      const { status, payload } = await fetchScanLabel(
+        urls,
+        abort.signal,
+        locale
+      );
 
       if ((status === 200 || status === 422) && payload.fields) {
         const patch = scanFieldsToDraftPatch(payload.fields);
-        const merged = mergeScanPatchIntoDraft(toWineDraft(identity), patch);
+        const merged = mergeScanPatchIntoDraft(
+          toWineDraft(identity),
+          patch,
+          payload.fields.confidence
+        );
         const nextIdentity: EncounterDraft = {
           name: merged.name,
           winery: merged.winery,
@@ -231,7 +243,8 @@ export function EncuentroModal({
               const enrichPatch = scanFieldsToDraftPatch(enriched);
               const next = mergeScanPatchIntoDraft(
                 toWineDraft(nextIdentity),
-                enrichPatch
+                enrichPatch,
+                baseFields.confidence
               );
               ready = {
                 name: next.name,
@@ -355,6 +368,7 @@ export function EncuentroModal({
         throw new Error(payload.error || t("scan.couldNotTellStory"));
       }
       setResearch(payload.research);
+      setIdentity((prev) => fillIdentityFromStory(prev, payload.research));
       const quality = assessKimiStoryQuality(payload.research);
       setThinHint(Boolean(payload.thinStory) || quality.thin);
     } catch (e) {
@@ -416,7 +430,7 @@ export function EncuentroModal({
       winery: identity.winery.trim(),
       country: identity.country.trim(),
       region: identity.region.trim(),
-      type: identity.type.trim() || "Tinto",
+      type: identity.type.trim(),
       grape: identity.grape.trim(),
       aging: identity.aging.trim(),
       vintage: identity.vintage,
@@ -441,7 +455,10 @@ export function EncuentroModal({
           price: research.kimiPrice,
           vivino: research.kimiVivino,
         },
-        { labelImageDataUrl: scanImages[0] ?? null }
+        {
+          labelImageDataUrl: scanImages[0] ?? null,
+          research,
+        }
       );
     } else {
       onClose();
@@ -548,6 +565,7 @@ export function EncuentroModal({
                 <input
                   className={fieldClass}
                   value={identity.country}
+                  placeholder={t("common.optional")}
                   onChange={(e) =>
                     setIdentity((prev) => ({
                       ...prev,
@@ -582,6 +600,7 @@ export function EncuentroModal({
                 <input
                   className={fieldClass}
                   value={identity.type}
+                  placeholder={t("common.optional")}
                   onChange={(e) =>
                     setIdentity((prev) => ({ ...prev, type: e.target.value }))
                   }

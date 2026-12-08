@@ -20,7 +20,9 @@ export function LoginForm() {
       : "/cava";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    search.get("error") === "auth" ? t("auth.loginFailed") : null
+  );
   const [loading, setLoading] = useState(false);
 
   if (!isSupabaseConfigured()) {

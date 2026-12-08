@@ -1,4 +1,6 @@
+import { BOTTLE_TYPES } from "@/lib/bottle-types";
 import type { MatchConfidence, Wine } from "@/lib/types";
+import { normalizeCountry } from "@/lib/wine-countries";
 import { extractJsonObject } from "@/lib/scan-label";
 import {
   computeCavataleRatingFromParts,
@@ -53,6 +55,14 @@ export type KimiResearch = {
   kimiPairingNote: string | null;
   kimiCheckedAt: string | null;
   kimiConfidence: MatchConfidence | null;
+  /**
+   * Bottle origin the story is sure about. Used only to fill blank
+   * winery / country / region / type. Not stored as its own columns.
+   */
+  originWinery?: string | null;
+  originCountry?: string | null;
+  originRegion?: string | null;
+  originType?: string | null;
 };
 
 export const emptyKimiResearch: KimiResearch = {
@@ -72,6 +82,10 @@ export const emptyKimiResearch: KimiResearch = {
   kimiPairingNote: null,
   kimiCheckedAt: null,
   kimiConfidence: null,
+  originWinery: null,
+  originCountry: null,
+  originRegion: null,
+  originType: null,
 };
 
 /**
@@ -402,6 +416,116 @@ export function parseKimiResearchPayload(raw: unknown): Omit<
         o.pairingNote ?? o.pairing_note ?? o.kimiPairingNote ?? o.maridajeNota
       ) || null,
     kimiConfidence: mapped,
+    originWinery: asString(o.originWinery ?? o.winery).trim() || null,
+    originCountry: asString(o.originCountry ?? o.country).trim() || null,
+    originRegion: asString(o.originRegion ?? o.region).trim() || null,
+    originType: asString(o.originType ?? o.type).trim() || null,
+  };
+}
+
+function countryIsBlank(value: string): boolean {
+  const trimmed = value.trim();
+  return !trimmed || trimmed === "Otro";
+}
+
+function originCountryName(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  return normalizeCountry(trimmed);
+}
+
+function originTypeName(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  const hit = BOTTLE_TYPES.find(
+    (typeName) => typeName.toLowerCase() === trimmed.toLowerCase()
+  );
+  return hit ?? "";
+}
+
+/** Fill blank identity fields from the story. A value the person already typed stays. */
+export function fillIdentityFromStory<
+  T extends { winery: string; country: string; region: string; type: string },
+>(identity: T, research: KimiResearch | null | undefined): T {
+  if (!research) return identity;
+  return {
+    ...identity,
+    winery: identity.winery.trim() || research.originWinery?.trim() || identity.winery,
+    country:
+      countryIsBlank(identity.country)
+        ? originCountryName(research.originCountry) || identity.country
+        : identity.country,
+    region:
+      identity.region.trim() || research.originRegion?.trim() || identity.region,
+    type: identity.type.trim() || originTypeName(research.originType) || identity.type,
+  };
+}
+
+/** Copy the story onto a bottle. Blank winery, country, region and type fill from the story. */
+export function mergeResearchIntoWine(wine: Wine, research: KimiResearch): Wine {
+  return {
+    ...wine,
+    winery: wine.winery.trim() || research.originWinery?.trim() || wine.winery,
+    country: countryIsBlank(wine.country)
+      ? originCountryName(research.originCountry) || wine.country
+      : wine.country,
+    region: wine.region.trim() || research.originRegion?.trim() || wine.region,
+    type: wine.type.trim() || originTypeName(research.originType) || wine.type,
+    cavataleRating:
+      research.cavataleRating != null
+        ? research.cavataleRating
+        : wine.cavataleRating,
+    cavataleParts:
+      research.cavataleParts != null
+        ? research.cavataleParts
+        : research.cavataleRating != null
+          ? null
+          : wine.cavataleParts,
+    cavataleEvidence:
+      research.cavataleEvidence != null
+        ? research.cavataleEvidence
+        : research.cavataleRating != null
+          ? null
+          : wine.cavataleEvidence,
+    kimiVivino: research.kimiVivino,
+    kimiPrice: research.kimiPrice,
+    kimiPriceCurrency:
+      research.kimiPrice != null
+        ? research.kimiPriceCurrency ?? "MXN"
+        : wine.kimiPriceCurrency,
+    kimiPriceSource:
+      research.kimiPrice != null
+        ? research.kimiPriceSource ?? "research"
+        : wine.kimiPriceSource,
+    kimiPriceConfidence:
+      research.kimiPrice != null
+        ? research.kimiPriceConfidence ?? research.kimiConfidence
+        : wine.kimiPriceConfidence,
+    kimiPriceNotes:
+      research.kimiPrice != null
+        ? research.kimiPriceNotes?.trim()
+          ? research.kimiPriceNotes.trim().slice(0, 280)
+          : wine.kimiPriceNotes
+        : wine.kimiPriceNotes,
+    kimiPriceCheckedAt:
+      research.kimiPrice != null
+        ? research.kimiCheckedAt
+        : wine.kimiPriceCheckedAt,
+    kimiSummary: research.kimiSummary,
+    kimiCuriosity: research.kimiCuriosity,
+    kimiTalkHook: research.kimiTalkHook,
+    kimiPairings: research.kimiPairings,
+    kimiPairingNote: research.kimiPairingNote,
+    kimiCheckedAt: research.kimiCheckedAt,
+    kimiConfidence: research.kimiConfidence,
+    price:
+      wine.price == null && research.kimiPrice != null
+        ? research.kimiPrice
+        : wine.price,
+    priceCurrency:
+      wine.price == null && research.kimiPrice != null
+        ? research.kimiPriceCurrency ?? "MXN"
+        : wine.priceCurrency,
   };
 }
 

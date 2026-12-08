@@ -68,6 +68,27 @@ const initialFilters: Filters = {
 type MobilePanel = "mapa" | "lista" | "detalle";
 type AppMode = "cava" | "stats";
 
+function formatCloudNotice(
+  message: string,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
+  if (message === "cloud-saved") return t("cava.cloudSaved");
+  if (message === "cloud-change") return t("cava.cloudChangeSaved");
+  if (message === "cloud-log") return t("cava.cloudLogSaved");
+  const split = message.indexOf("\n");
+  const code = split === -1 ? message : message.slice(0, split);
+  const detail = (split === -1 ? "" : message.slice(split + 1)).trim();
+  if (code === "cloud-save-failed") return t("cava.cloudSaveFailed", { detail });
+  if (code === "cloud-delete-failed") {
+    return t("cava.cloudDeleteFailed", { detail });
+  }
+  if (code === "cloud-history-failed") {
+    return t("cava.cloudHistoryFailed", { detail });
+  }
+  if (code === "cloud-log-failed") return t("cava.cloudLogFailed", { detail });
+  return message;
+}
+
 export default function CavaPage() {
   const {
     wines,
@@ -81,7 +102,7 @@ export default function CavaPage() {
     addCellarUnit,
     updateCellarUnit,
     deleteCellarUnit,
-    addWine,
+    addWineConfirmed,
     addWines,
     updateWine,
     saveKimiResearch,
@@ -143,6 +164,7 @@ export default function CavaPage() {
   const [clearing, setClearing] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [locateTargetId, setLocateTargetId] = useState<string | null>(null);
+  const pendingStoryRef = useRef<KimiResearch | null>(null);
   const [locateToken, setLocateToken] = useState(0);
   const [locateToast, setLocateToast] = useState<string | null>(null);
   /** After CSV/Excel import: ids still waiting for a map slot. */
@@ -353,8 +375,10 @@ export default function CavaPage() {
   useEffect(() => {
     const q = filters.query.trim();
     if (!q) {
-      searchQueryApplied.current = "";
-      setLocateTargetId(null);
+      if (searchQueryApplied.current) {
+        searchQueryApplied.current = "";
+        setLocateTargetId(null);
+      }
       lastSearchToastKeyRef.current = "";
       return;
     }
@@ -468,6 +492,7 @@ export default function CavaPage() {
       labelImageDataUrl?: string | null;
     }
   ) {
+    pendingStoryRef.current = null;
     setEditing(null);
     setFormSlot(slot);
     setFormInitialStep(opts?.step ?? "pick");
@@ -959,7 +984,7 @@ export default function CavaPage() {
             role="alert"
             className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[rgba(110,31,44,0.35)] bg-[rgba(110,31,44,0.08)] px-3 py-2.5 text-sm text-ink"
           >
-            <p className="min-w-0 flex-1">{syncError}</p>
+            <p className="min-w-0 flex-1">{formatCloudNotice(syncError, t)}</p>
             <button
               type="button"
               className="shrink-0 text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
@@ -973,7 +998,7 @@ export default function CavaPage() {
             role="status"
             className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[rgba(62,92,58,0.28)] bg-[rgba(62,92,58,0.08)] px-3 py-2.5 text-sm text-ink"
           >
-            <p className="min-w-0 flex-1">{syncOk}</p>
+            <p className="min-w-0 flex-1">{formatCloudNotice(syncOk, t)}</p>
             <button
               type="button"
               className="shrink-0 text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
@@ -1678,6 +1703,7 @@ export default function CavaPage() {
         prefillLabelImage={formLabelImage}
         editing={editing}
         onClose={() => {
+          pendingStoryRef.current = null;
           setFormOpen(false);
           setEditing(null);
           setFormSlot("");
@@ -1693,49 +1719,59 @@ export default function CavaPage() {
           setFormPrefill(null);
           openEncuentro(draft);
         }}
-        onSubmit={(draft, extras) => {
-          void (async () => {
-            let wineId: string;
-            if (editing) {
-              updateWine(editing.id, draft);
-              wineId = editing.id;
-              setSelectedId(editing.id);
-            } else {
-              const created = addWine(draft);
-              wineId = created.id;
-              setSelectedId(created.id);
-              if (!formSlot) setMobilePanel("detalle");
-              const slotLabel =
-                draft.location && draft.location !== "abajo"
-                  ? t("cava.addedToastSlot", { slot: draft.location })
-                  : "";
-              if (addedToastTimerRef.current) {
-                window.clearTimeout(addedToastTimerRef.current);
-              }
-              setAddedToast(t("cava.addedToast", { slot: slotLabel }));
-              addedToastTimerRef.current = window.setTimeout(() => {
-                setAddedToast(null);
-                addedToastTimerRef.current = null;
-              }, 4500);
-              // Same place nudge as CSV import when the bottle has no map slot.
-              if (wineNeedsMapSlot(created)) {
-                importPlaceContinueRef.current = false;
-                setImportPlaceIds((prev) =>
-                  prev.includes(created.id) ? prev : [...prev, created.id]
-                );
-              }
+        onSubmit={async (draft, extras) => {
+          const story = pendingStoryRef.current;
+          let wineId: string;
+          if (editing) {
+            updateWine(editing.id, draft);
+            if (story) saveKimiResearch(editing.id, story);
+            pendingStoryRef.current = null;
+            wineId = editing.id;
+            setSelectedId(editing.id);
+          } else {
+            const created = await addWineConfirmed(draft, story);
+            if (!created) return false;
+            pendingStoryRef.current = null;
+            wineId = created.id;
+            setSelectedId(created.id);
+            if (created.cellarId) setActiveCellarId(created.cellarId);
+            setLocateTargetId(created.id);
+            setLocateToken((n) => n + 1);
+            if (created.slot && created.slot !== "abajo") {
+              setMobilePanel("mapa");
+            } else if (!formSlot) {
+              setMobilePanel("detalle");
             }
+            const slotLabel =
+              draft.location && draft.location !== "abajo"
+                ? t("cava.addedToastSlot", { slot: draft.location })
+                : "";
+            if (addedToastTimerRef.current) {
+              window.clearTimeout(addedToastTimerRef.current);
+            }
+            setAddedToast(t("cava.addedToast", { slot: slotLabel }));
+            addedToastTimerRef.current = window.setTimeout(() => {
+              setAddedToast(null);
+              addedToastTimerRef.current = null;
+            }, 4500);
+            if (wineNeedsMapSlot(created)) {
+              importPlaceContinueRef.current = false;
+              setImportPlaceIds((prev) =>
+                prev.includes(created.id) ? prev : [...prev, created.id]
+              );
+            }
+          }
 
-            const dataUrl = extras?.labelImageDataUrl;
-            if (dataUrl && user?.id) {
-              try {
-                const path = await uploadLabelImage(user.id, wineId, dataUrl);
-                setLabelImageUrl(wineId, path);
-              } catch {
-                // Wine is saved; label upload can fail if storage isn't migrated yet.
-              }
+          const dataUrl = extras?.labelImageDataUrl;
+          if (dataUrl && user?.id) {
+            try {
+              const path = await uploadLabelImage(user.id, wineId, dataUrl);
+              setLabelImageUrl(wineId, path);
+            } catch {
+              // Wine is saved; label upload can fail if storage isn't migrated yet.
             }
-          })();
+          }
+          return true;
         }}
       />
 
@@ -1757,6 +1793,7 @@ export default function CavaPage() {
             prefill: draft,
             labelImageDataUrl: extras?.labelImageDataUrl ?? null,
           });
+          pendingStoryRef.current = extras?.research ?? null;
         }}
       />
 

@@ -11,7 +11,7 @@ import {
 } from "@/lib/kimi-research";
 import { resolveLabelImageUrl } from "@/lib/label-image";
 import { resolvePairingsForWine } from "@/lib/pairings";
-import { confidenceLabel, formatCheckedAt } from "@/lib/rating-verify";
+import { formatCheckedAt } from "@/lib/rating-verify";
 import { formatCavataleRating, resolvePriceCurrency, typeAccent } from "@/lib/wines";
 import { useMoney } from "@/lib/money-provider";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
@@ -81,6 +81,17 @@ export function WineDetail({
 }: Props) {
   const t = useT();
   const { dict, locale } = useLocale();
+  const uiLocale = locale === "es" ? "es" : "en";
+  const confidenceText = (value: string | null | undefined) =>
+    value === "confirmed"
+      ? t("wine.confidenceConfirmed")
+      : value === "likely"
+        ? t("wine.confidenceLikely")
+        : value === "uncertain"
+          ? t("wine.confidenceUncertain")
+          : null;
+  const checkedAt = (iso: string | null) =>
+    formatCheckedAt(iso, uiLocale, t("wine.checkedNever"));
   const { format, original } = useMoney();
   const [shareHint, setShareHint] = useState<string | null>(null);
   const [kimiLoading, setKimiLoading] = useState(false);
@@ -319,7 +330,7 @@ export function WineDetail({
         [
           format(payload.amount, currency),
           sourceLabel,
-          confidence ? confidenceLabel[confidence] : null,
+          confidence ? confidenceText(confidence) : null,
         ]
           .filter(Boolean)
           .join(" · ")
@@ -730,10 +741,10 @@ export function WineDetail({
                   <p className="micro-label text-[var(--wine)]">{t("wine.story")}</p>
                   <p className="mt-1 text-xs text-ink-soft">
                     {t("wine.lastQuery", {
-                      date: formatCheckedAt(wine.kimiCheckedAt),
+                      date: checkedAt(wine.kimiCheckedAt),
                     })}
                     {wine.kimiConfidence
-                      ? ` · ${confidenceLabel[wine.kimiConfidence]}`
+                      ? ` · ${confidenceText(wine.kimiConfidence)}`
                       : ""}
                   </p>
                 </>
@@ -1035,10 +1046,10 @@ export function WineDetail({
                           ? t("wine.priceSourceResearch")
                           : null,
                     wine.kimiPriceConfidence
-                      ? confidenceLabel[wine.kimiPriceConfidence]
+                      ? confidenceText(wine.kimiPriceConfidence)
                       : null,
                     wine.kimiPriceCheckedAt
-                      ? formatCheckedAt(wine.kimiPriceCheckedAt)
+                      ? formatCheckedAt(wine.kimiPriceCheckedAt, uiLocale)
                       : null,
                   ]
                     .filter(Boolean)

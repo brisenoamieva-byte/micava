@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 
 const STAGE_KEYS = [
   "ai.searchingPeople",
+  "ai.scoringCavatale",
   "ai.refiningHook",
   "ai.preparingPairing",
 ] as const;

@@ -10,7 +10,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { wineIdentityKey } from "@/lib/analytics";
+import {
+  alignNewBottle,
+  applyBottleProfile,
+  homologateCellar,
+  wineIdentityKey,
+} from "@/lib/analytics";
 import { useAuth } from "@/lib/auth-store";
 import {
   mergeResearchIntoWine,
@@ -281,6 +286,24 @@ function draftToWine(draft: WineDraft, id: string, existing?: Wine): Wine {
     kimiUserNote: existing?.kimiUserNote ?? null,
     labelImageUrl: existing?.labelImageUrl ?? null,
   };
+}
+
+function spreadProfile(
+  prev: Wine[],
+  oldKey: string,
+  profile: Wine
+): { next: Wine[]; touched: Wine[] } {
+  const ids = new Set(
+    prev
+      .filter((wine) => wine.id === profile.id || wineIdentityKey(wine) === oldKey)
+      .map((wine) => wine.id)
+  );
+  const next = prev.map((wine) => {
+    if (wine.id === profile.id) return profile;
+    if (wineIdentityKey(wine) !== oldKey) return wine;
+    return applyBottleProfile(wine, profile);
+  });
+  return { next, touched: next.filter((wine) => ids.has(wine.id)) };
 }
 
 function normalizeWine(raw: Wine): Wine {
@@ -954,7 +977,13 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       let units = ((cellarRows ?? []) as CellarRow[]).map(cellarFromRow);
       units = await ensureDefaultCellar(user.id, units, multiOk);
 
-      let cloudWines = ((wineRows ?? []) as WineRow[]).map(wineFromRow);
+      const rawWineRows = (wineRows ?? []) as (WineRow & {
+        updated_at?: string | null;
+      })[];
+      let cloudWines = rawWineRows.map(wineFromRow);
+      const updatedAtById = new Map(
+        rawWineRows.map((row) => [row.id, row.updated_at ?? null])
+      );
       const primaryId = units[0]?.id ?? null;
 
       // Assign orphan grid bottles to principal (memory always; persist only if schema ready)
@@ -976,6 +1005,14 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       }
 
       if (cancelled || gen !== loadGenRef.current) return;
+
+      const aligned = homologateCellar(cloudWines, updatedAtById);
+      cloudWines = aligned.wines;
+      if (aligned.changed.length) {
+        for (const wine of aligned.changed) {
+          void upsertWineRemote(wine, user.id);
+        }
+      }
 
       const cloudHistory = ((histRows ?? []) as HistoryRow[]).map(
         historyFromRow
@@ -1014,11 +1051,12 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authReady, configured, user, ensureDefaultCellar, persistWines]);
+  }, [authReady, configured, user, ensureDefaultCellar, persistWines, upsertWineRemote]);
 
   const addWine = useCallback(
     (draft: WineDraft) => {
       let created!: Wine;
+      let touched: Wine[] = [];
       setWines((prev) => {
         const withCellar = {
           ...draft,
@@ -1027,11 +1065,20 @@ export function CellarProvider({ children }: { children: ReactNode }) {
               ? null
               : draft.cellarId ?? activeCellarId,
         };
-        created = draftToWine(withCellar, createId(prev));
-        return [created, ...prev];
+        const draftWine = draftToWine(withCellar, createId(prev));
+        const aligned = alignNewBottle(prev, draftWine);
+        created = aligned.bottle;
+        touched = aligned.wines.filter(
+          (wine) =>
+            wine.id === created.id || wineIdentityKey(wine) === wineIdentityKey(created)
+        );
+        winesRef.current = aligned.wines;
+        return aligned.wines;
       });
       const uid = userIdRef.current;
-      if (uid && created) void upsertWineRemote(created, uid);
+      if (uid) {
+        for (const wine of touched) void upsertWineRemote(wine, uid);
+      }
       return created;
     },
     [activeCellarId, upsertWineRemote]
@@ -1048,6 +1095,11 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       };
       let wine = draftToWine(withCellar, createId(winesRef.current));
       if (research) wine = mergeResearchIntoWine(wine, research);
+      const preview = alignNewBottle(
+        winesRef.current.filter((existing) => existing.id !== wine.id),
+        wine
+      );
+      wine = preview.bottle;
       const uid = userIdRef.current;
       const mustConfirm =
         Boolean(uid) &&
@@ -1057,12 +1109,22 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         const ok = await upsertWineRemote(wine, uid);
         if (!ok) return null;
       }
+      let touched: Wine[] = [];
       setWines((prev) => {
-        if (prev.some((w) => w.id === wine.id)) return prev;
-        const next = [wine, ...prev];
-        winesRef.current = next;
-        return next;
+        const aligned = alignNewBottle(
+          prev.filter((existing) => existing.id !== wine.id),
+          wine
+        );
+        wine = aligned.bottle;
+        touched = aligned.wines.filter(
+          (item) => item.id !== wine.id && wineIdentityKey(item) === wineIdentityKey(wine)
+        );
+        winesRef.current = aligned.wines;
+        return aligned.wines;
       });
+      if (uid) {
+        for (const sibling of touched) void upsertWineRemote(sibling, uid);
+      }
       return wine;
     },
     [activeCellarId, upsertWineRemote]
@@ -1072,6 +1134,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     (drafts: WineDraft[]) => {
       if (!drafts.length) return [];
       let created: Wine[] = [];
+      let changed: Wine[] = [];
       setWines((prev) => {
         let next = prev;
         const batch: Wine[] = [];
@@ -1087,12 +1150,17 @@ export function CellarProvider({ children }: { children: ReactNode }) {
           batch.push(wine);
           next = [wine, ...next];
         }
-        created = batch;
-        return next;
+        const aligned = homologateCellar(next);
+        const byId = new Map(aligned.wines.map((wine) => [wine.id, wine]));
+        created = batch.map((wine) => byId.get(wine.id) ?? wine);
+        changed = aligned.changed;
+        return aligned.wines;
       });
       const uid = userIdRef.current;
       if (uid) {
-        for (const w of created) void upsertWineRemote(w, uid);
+        const pending = new Map<string, Wine>();
+        for (const wine of [...created, ...changed]) pending.set(wine.id, wine);
+        for (const wine of pending.values()) void upsertWineRemote(wine, uid);
       }
       return created;
     },
@@ -1101,16 +1169,19 @@ export function CellarProvider({ children }: { children: ReactNode }) {
 
   const updateWine = useCallback(
     (id: string, draft: WineDraft) => {
-      let nextWine: Wine | null = null;
-      setWines((prev) =>
-        prev.map((w) => {
-          if (w.id !== id) return w;
-          nextWine = draftToWine(draft, id, w);
-          return nextWine;
-        })
-      );
+      let touched: Wine[] = [];
+      setWines((prev) => {
+        const source = prev.find((wine) => wine.id === id);
+        if (!source) return prev;
+        const updated = draftToWine(draft, id, source);
+        const spread = spreadProfile(prev, wineIdentityKey(source), updated);
+        touched = spread.touched;
+        return spread.next;
+      });
       const uid = userIdRef.current;
-      if (uid && nextWine) void upsertWineRemote(nextWine, uid);
+      if (uid) {
+        for (const wine of touched) void upsertWineRemote(wine, uid);
+      }
     },
     [upsertWineRemote]
   );
@@ -1121,26 +1192,29 @@ export function CellarProvider({ children }: { children: ReactNode }) {
       verification: RatingVerification,
       options?: { syncVivino?: boolean }
     ) => {
-      let nextWine: Wine | null = null;
-      setWines((prev) =>
-        prev.map((w) => {
-          if (w.id !== id) return w;
-          nextWine = {
-            ...w,
-            externalRating: verification.externalRating,
-            ratingSource: verification.ratingSource,
-            lastCheckedAt: verification.lastCheckedAt,
-            matchConfidence: verification.matchConfidence,
-            vivino:
-              options?.syncVivino && verification.externalRating != null
-                ? verification.externalRating
-                : w.vivino,
-          };
-          return nextWine;
-        })
-      );
+      let touched: Wine[] = [];
+      setWines((prev) => {
+        const source = prev.find((wine) => wine.id === id);
+        if (!source) return prev;
+        const updated: Wine = {
+          ...source,
+          externalRating: verification.externalRating,
+          ratingSource: verification.ratingSource,
+          lastCheckedAt: verification.lastCheckedAt,
+          matchConfidence: verification.matchConfidence,
+          vivino:
+            options?.syncVivino && verification.externalRating != null
+              ? verification.externalRating
+              : source.vivino,
+        };
+        const spread = spreadProfile(prev, wineIdentityKey(source), updated);
+        touched = spread.touched;
+        return spread.next;
+      });
       const uid = userIdRef.current;
-      if (uid && nextWine) void upsertWineRemote(nextWine, uid);
+      if (uid) {
+        for (const wine of touched) void upsertWineRemote(wine, uid);
+      }
     },
     [upsertWineRemote]
   );
@@ -1286,16 +1360,19 @@ export function CellarProvider({ children }: { children: ReactNode }) {
 
   const setLabelImageUrl = useCallback(
     (id: string, labelImageUrl: string | null) => {
-      let nextWine: Wine | null = null;
-      setWines((prev) =>
-        prev.map((w) => {
-          if (w.id !== id) return w;
-          nextWine = { ...w, labelImageUrl };
-          return nextWine;
-        })
-      );
+      let touched: Wine[] = [];
+      setWines((prev) => {
+        const source = prev.find((wine) => wine.id === id);
+        if (!source) return prev;
+        const updated = { ...source, labelImageUrl };
+        const spread = spreadProfile(prev, wineIdentityKey(source), updated);
+        touched = spread.touched;
+        return spread.next;
+      });
       const uid = userIdRef.current;
-      if (uid && nextWine) void upsertWineRemote(nextWine, uid);
+      if (uid) {
+        for (const wine of touched) void upsertWineRemote(wine, uid);
+      }
     },
     [upsertWineRemote]
   );

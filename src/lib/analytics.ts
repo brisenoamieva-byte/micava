@@ -72,13 +72,230 @@ function sum(nums: number[]) {
   return nums.reduce((a, b) => a + b, 0);
 }
 
-/** Collapse duplicate bottles (same name / winery / vintage / aging / grape). */
+/**
+ * Same label on the shelf: name, winery and vintage.
+ * Each physical bottle stays its own row (counts, slots, purchase price).
+ * Shared card fields (country, price, rating, story) follow the latest update.
+ */
 export function wineIdentityKey(
-  w: Pick<Wine, "name" | "winery" | "vintage" | "aging" | "grape">
+  w: Pick<Wine, "name" | "winery" | "vintage">
 ): string {
-  return [w.name, w.winery, w.vintage ?? "", w.aging ?? "", w.grape ?? ""]
+  return [w.name, w.winery, w.vintage ?? ""]
     .map((s) => String(s).trim().toLowerCase())
     .join("|");
+}
+
+function blankText(value: string | null | undefined): boolean {
+  const trimmed = (value ?? "").trim();
+  return !trimmed || trimmed === "Otro";
+}
+
+function stampOf(w: Wine, updatedAt?: string | null): number {
+  let best = 0;
+  for (const raw of [
+    updatedAt,
+    w.kimiCheckedAt,
+    w.lastCheckedAt,
+    w.kimiPriceCheckedAt,
+  ]) {
+    if (!raw) continue;
+    const time = Date.parse(raw);
+    if (!Number.isNaN(time) && time > best) best = time;
+  }
+  return best;
+}
+
+function completeness(w: Wine): number {
+  let score = 0;
+  if (!blankText(w.country)) score += 2;
+  if (w.region.trim()) score += 1;
+  if (w.type.trim()) score += 1;
+  if (w.grape.trim()) score += 1;
+  if (w.kimiSummary) score += 3;
+  if (w.cavataleRating != null) score += 2;
+  if (w.price != null) score += 2;
+  if (w.labelImageUrl) score += 1;
+  return score;
+}
+
+/** Keep this physical bottle's place and what you paid. Everything else comes from the latest copy. */
+export function applyBottleProfile(target: Wine, source: Wine): Wine {
+  return {
+    ...source,
+    id: target.id,
+    cellarId: target.cellarId,
+    slot: target.slot,
+    col: target.col,
+    row: target.row,
+    purchasePrice: target.purchasePrice,
+  };
+}
+
+const SHARED_PROFILE_KEYS = [
+  "name",
+  "winery",
+  "country",
+  "region",
+  "type",
+  "grape",
+  "aging",
+  "vintage",
+  "vivino",
+  "cavataleRating",
+  "cavataleParts",
+  "cavataleEvidence",
+  "price",
+  "priceCurrency",
+  "externalRating",
+  "ratingSource",
+  "lastCheckedAt",
+  "matchConfidence",
+  "kimiVivino",
+  "kimiPrice",
+  "kimiPriceCurrency",
+  "kimiPriceSource",
+  "kimiPriceConfidence",
+  "kimiPriceNotes",
+  "kimiPriceCheckedAt",
+  "kimiSummary",
+  "kimiCuriosity",
+  "kimiTalkHook",
+  "kimiPairings",
+  "kimiPairingNote",
+  "kimiCheckedAt",
+  "kimiConfidence",
+  "kimiUserNote",
+  "labelImageUrl",
+] as const satisfies readonly (keyof Wine)[];
+
+function profilesMatch(a: Wine, b: Wine): boolean {
+  const aligned = applyBottleProfile(a, b);
+  return SHARED_PROFILE_KEYS.every(
+    (key) => JSON.stringify(aligned[key]) === JSON.stringify(a[key])
+  );
+}
+
+function preferText(incoming: string, previous: string, blank = false): string {
+  if (blank ? blankText(incoming) : !incoming.trim()) return previous;
+  return incoming;
+}
+
+function preferValue<T>(incoming: T | null | undefined, previous: T | null | undefined): T | null {
+  return incoming != null ? incoming : previous ?? null;
+}
+
+/**
+ * A new copy should not wipe a filled card with empty fields.
+ * Values the new bottle actually has replace the previous ones.
+ */
+export function overlayBottleProfile(previous: Wine, incoming: Wine): Wine {
+  return {
+    ...incoming,
+    winery: preferText(incoming.winery, previous.winery),
+    country: preferText(incoming.country, previous.country, true),
+    region: preferText(incoming.region, previous.region),
+    type: preferText(incoming.type, previous.type),
+    grape: preferText(incoming.grape, previous.grape),
+    aging: preferText(incoming.aging, previous.aging),
+    vintage: incoming.vintage ?? previous.vintage,
+    vivino: preferValue(incoming.vivino, previous.vivino),
+    cavataleRating: preferValue(incoming.cavataleRating, previous.cavataleRating),
+    cavataleParts: incoming.cavataleParts ?? previous.cavataleParts,
+    cavataleEvidence: incoming.cavataleEvidence ?? previous.cavataleEvidence,
+    price: preferValue(incoming.price, previous.price),
+    priceCurrency:
+      incoming.price != null ? incoming.priceCurrency : previous.priceCurrency,
+    externalRating: preferValue(incoming.externalRating, previous.externalRating),
+    ratingSource: incoming.ratingSource ?? previous.ratingSource,
+    lastCheckedAt: incoming.lastCheckedAt ?? previous.lastCheckedAt,
+    matchConfidence: incoming.matchConfidence ?? previous.matchConfidence,
+    kimiVivino: preferValue(incoming.kimiVivino, previous.kimiVivino),
+    kimiPrice: preferValue(incoming.kimiPrice, previous.kimiPrice),
+    kimiPriceCurrency:
+      incoming.kimiPrice != null
+        ? incoming.kimiPriceCurrency
+        : previous.kimiPriceCurrency,
+    kimiPriceSource: incoming.kimiPriceSource ?? previous.kimiPriceSource,
+    kimiPriceConfidence:
+      incoming.kimiPriceConfidence ?? previous.kimiPriceConfidence,
+    kimiPriceNotes: incoming.kimiPriceNotes ?? previous.kimiPriceNotes,
+    kimiPriceCheckedAt: incoming.kimiPriceCheckedAt ?? previous.kimiPriceCheckedAt,
+    kimiSummary: incoming.kimiSummary ?? previous.kimiSummary,
+    kimiCuriosity: incoming.kimiCuriosity ?? previous.kimiCuriosity,
+    kimiTalkHook: incoming.kimiTalkHook ?? previous.kimiTalkHook,
+    kimiPairings: incoming.kimiPairings ?? previous.kimiPairings,
+    kimiPairingNote: incoming.kimiPairingNote ?? previous.kimiPairingNote,
+    kimiCheckedAt: incoming.kimiCheckedAt ?? previous.kimiCheckedAt,
+    kimiConfidence: incoming.kimiConfidence ?? previous.kimiConfidence,
+    kimiUserNote: incoming.kimiUserNote ?? previous.kimiUserNote,
+    labelImageUrl: incoming.labelImageUrl ?? previous.labelImageUrl,
+    id: incoming.id,
+    cellarId: incoming.cellarId,
+    slot: incoming.slot,
+    col: incoming.col,
+    row: incoming.row,
+    purchasePrice: incoming.purchasePrice,
+  };
+}
+
+function pickCanonical(list: Wine[], updatedAtById?: Map<string, string | null>): Wine {
+  return [...list].sort((a, b) => {
+    const time =
+      stampOf(b, updatedAtById?.get(b.id)) - stampOf(a, updatedAtById?.get(a.id));
+    if (time !== 0) return time;
+    return completeness(b) - completeness(a);
+  })[0];
+}
+
+/**
+ * Copies of the same bottle take the card of the most recently updated one.
+ * Slot and purchase price stay on each physical bottle.
+ */
+/** Place a new copy beside its twins and give every copy the combined card. */
+export function alignNewBottle(
+  existing: Wine[],
+  created: Wine
+): { bottle: Wine; wines: Wine[] } {
+  const key = wineIdentityKey(created);
+  const siblings = existing.filter((wine) => wineIdentityKey(wine) === key);
+  const bottle = siblings.length
+    ? overlayBottleProfile(pickCanonical(siblings), created)
+    : created;
+  const wines = [
+    bottle,
+    ...existing.map((wine) =>
+      wineIdentityKey(wine) === key ? applyBottleProfile(wine, bottle) : wine
+    ),
+  ];
+  return { bottle, wines };
+}
+
+export function homologateCellar(
+  wines: Wine[],
+  updatedAtById?: Map<string, string | null>
+): { wines: Wine[]; changed: Wine[] } {
+  const groups = new Map<string, Wine[]>();
+  for (const wine of wines) {
+    const key = wineIdentityKey(wine);
+    const list = groups.get(key) ?? [];
+    list.push(wine);
+    groups.set(key, list);
+  }
+  const canonical = new Map<string, Wine>();
+  for (const [key, list] of groups) {
+    if (list.length < 2) continue;
+    canonical.set(key, pickCanonical(list, updatedAtById));
+  }
+  const changed: Wine[] = [];
+  const next = wines.map((wine) => {
+    const source = canonical.get(wineIdentityKey(wine));
+    if (!source || source.id === wine.id) return wine;
+    if (profilesMatch(wine, source)) return wine;
+    const aligned = applyBottleProfile(wine, source);
+    changed.push(aligned);
+    return aligned;
+  });
+  return { wines: next, changed };
 }
 
 /** Match catalog lines for replenishment (name + winery, any vintage). */
@@ -209,8 +426,9 @@ export function buildInsights(
   };
   const withPrice = wines.filter((w) => shownPrice(w) != null);
   const withCavatale = wines.filter((w) => w.cavataleRating != null);
-  const withQuality = wines.filter((w) => qualityScore(w) != null);
   const value = sum(withPrice.map((w) => shownPrice(w) ?? 0));
+  const winesOnly = wines.filter((w) => !isSpiritType(w.type));
+  const spiritsOnly = wines.filter((w) => isSpiritType(w.type));
 
   const units =
     cellars.length > 0
@@ -287,9 +505,6 @@ export function buildInsights(
   const vintages = [...yearMap.entries()]
     .map(([year, count]) => ({ year, count }))
     .sort((a, b) => a.year - b.year);
-
-  const winesOnly = wines.filter((w) => !isSpiritType(w.type));
-  const spiritsOnly = wines.filter((w) => isSpiritType(w.type));
 
   function topCavatale(pool: Wine[]): Wine[] {
     return uniqueWinesByIdentity(pool.filter((w) => qualityScore(w) != null))

@@ -33,7 +33,9 @@ Reglas:
 - Si el escaneo ya trae vintage (cosecha leída en etiqueta), NO lo cambies por otra añada del catálogo. Solo rellena vintage si venía null.
 - country: exactamente uno de: ${COUNTRY_PROMPT}. Usa el nombre en español de la lista.
 - vivino: número 1–5 (un decimal ok) SOLO si el hit es esa SKU/cosecha; si solo hay all-vintages u otra variante, null.
-- price: entero en ${market.currency} de menudeo típico de ESA variante; si el precio es de otra crianza/línea, null. Si solo hay otra moneda, convierte aprox. a ${market.currency}.
+- price: entero en ${market.currency} de menudeo típico de ESA etiqueta. El número va en el campo price, no en una frase.
+  Si la cosecha no está en la ficha, sirve el precio actual de esa misma línea. Si el único precio es de otra crianza (Joven vs Reserva, otra uva), price null.
+  Si solo hay otra moneda, convierte aprox. a ${market.currency}.
 - No inventes ratings ni precios. Prefiere null a inventar.
 - Si la búsqueda corrige tipografía del nombre/bodega SIN cambiar de SKU, actualízalos. No “corrijas” hacia otra línea.
 - notes: qué fuentes usaste en una frase corta (sin URLs largas).

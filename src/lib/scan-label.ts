@@ -41,6 +41,22 @@ function asOptionalNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Shelf prices often come back as "$480", "480 MXN" or priceMxn. */
+function asMoney(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const rounded = Math.round(value);
+    return rounded > 0 && rounded <= 1_000_000 ? rounded : null;
+  }
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.replace(/,/g, "");
+  const match = normalized.match(/(\d+(?:\.\d+)?)/);
+  if (!match) return null;
+  const rounded = Math.round(Number(match[1]));
+  return rounded > 0 && rounded <= 1_000_000 ? rounded : null;
+}
+
 function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
 }
@@ -112,11 +128,12 @@ export function parseScanLabelResult(raw: unknown): ScanLabelFields {
     if (vintage < 1900 || vintage > 2100) vintage = null;
   }
 
-  let price = asOptionalNumber(o.price);
-  if (price != null) {
-    price = Math.round(price);
-    if (price <= 0 || price > 1_000_000) price = null;
-  }
+  const price =
+    asMoney(o.price) ??
+    asMoney(o.priceLocal) ??
+    asMoney(o.price_local) ??
+    asMoney(o.priceMxn) ??
+    asMoney(o.price_mxn);
 
   const countryRaw = asString(o.country);
   const typeRaw = asString(o.type);

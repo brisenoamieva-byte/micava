@@ -7,10 +7,27 @@ import {
   type MyInviteCode,
 } from "@/lib/invite";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isFounderEmail } from "@/lib/founder";
 import {
   buildInviteFriendText,
   openWhatsAppWithText,
 } from "@/lib/share-wine";
+
+type FounderPulse = {
+  ok: true;
+  codes: {
+    code: string;
+    maxUses: number;
+    usesCount: number;
+    remaining: number;
+  }[];
+  members: {
+    name: string | null;
+    email: string | null;
+    created_at: string;
+    invited_at: string | null;
+  }[];
+};
 
 type Props = {
   open: boolean;
@@ -24,6 +41,7 @@ export function InviteClubCard({ open, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [founderPulse, setFounderPulse] = useState<FounderPulse | null>(null);
 
   useEffect(() => {
     if (!open || !isSupabaseConfigured()) return;
@@ -31,6 +49,7 @@ export function InviteClubCard({ open, onClose }: Props) {
     setLoading(true);
     setError(null);
     setHint(null);
+    setFounderPulse(null);
     void (async () => {
       try {
         const supabase = createClient();
@@ -53,6 +72,42 @@ export function InviteClubCard({ open, onClose }: Props) {
           return;
         }
         setInvite(payload);
+
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!isFounderEmail(user?.email)) {
+          setFounderPulse(null);
+          return;
+        }
+        const pulse = await supabase.rpc("founder_club_pulse");
+        if (cancelled) return;
+        const body = pulse.data as FounderPulse | { ok?: boolean } | null;
+        if (!pulse.error && body && body.ok === true) {
+          setFounderPulse(body as FounderPulse);
+        } else {
+          const masters = await Promise.all(
+            ["CAVATALE", "AMIEVA"].map(async (code) => {
+              const { data } = await supabase.rpc("validate_invite_code", {
+                p_code: code,
+              });
+              const row = data as { ok?: boolean; remaining?: number } | null;
+              return {
+                code,
+                maxUses: code === "CAVATALE" ? 500 : 100,
+                usesCount:
+                  row?.ok && typeof row.remaining === "number"
+                    ? (code === "CAVATALE" ? 500 : 100) - row.remaining
+                    : 0,
+                remaining:
+                  row?.ok && typeof row.remaining === "number"
+                    ? row.remaining
+                    : 0,
+              };
+            })
+          );
+          setFounderPulse({ ok: true, codes: masters, members: [] });
+        }
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : t("invite.loadFailed"));
@@ -167,6 +222,49 @@ export function InviteClubCard({ open, onClose }: Props) {
             <p className="text-center text-sm leading-relaxed text-ink-soft">
               {t("invite.whatsappHint")}
             </p>
+          </div>
+        ) : null}
+
+        {founderPulse ? (
+          <div className="mt-6 space-y-3 border-t border-[var(--line)] pt-4">
+            <p className="micro-label text-[var(--wine)]">
+              {t("invite.founderPulse")}
+            </p>
+            {founderPulse.codes.length > 0 ? (
+              <ul className="space-y-1.5 text-sm text-ink">
+                {founderPulse.codes.map((c) => (
+                  <li
+                    key={c.code}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="font-medium tracking-[0.08em]">{c.code}</span>
+                    <span className="text-ink-soft">
+                      {t("invite.founderSeats", {
+                        used: c.usesCount,
+                        remaining: c.remaining,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {founderPulse.members.length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {founderPulse.members.map((m) => (
+                  <li key={`${m.email ?? m.name}-${m.created_at}`}>
+                    <p className="font-medium text-ink">
+                      {m.name?.trim() || "Sin nombre"}
+                    </p>
+                    <p className="text-ink-soft">{m.email}</p>
+                    <p className="text-xs text-ink-soft">
+                      {new Date(m.created_at).toLocaleString()}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-ink-soft">{t("invite.founderEmpty")}</p>
+            )}
           </div>
         ) : null}
       </div>

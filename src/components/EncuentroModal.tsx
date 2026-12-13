@@ -21,7 +21,7 @@ import type { Encounter, EncounterDraft, WineDraft } from "@/lib/types";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
 import { buildMesaShareText, shareTextWithImages } from "@/lib/share-wine";
-import { countryDisplayName } from "@/lib/wines";
+import { countryDisplayName, formatCavataleRating } from "@/lib/wines";
 
 type Step = "identify" | "story";
 
@@ -116,7 +116,6 @@ export function EncuentroModal({
   const [thinHint, setThinHint] = useState(false);
   const [saved, setSaved] = useState(false);
   const [shareHint, setShareHint] = useState<string | null>(null);
-  const [showExtras, setShowExtras] = useState(false);
   const [scanImages, setScanImages] = useState<string[]>([]);
   const scanAbortRef = useRef<AbortController | null>(null);
   const enrichAbortRef = useRef<AbortController | null>(null);
@@ -143,7 +142,6 @@ export function EncuentroModal({
     setThinHint(false);
     setSaved(false);
     setShareHint(null);
-    setShowExtras(false);
     setScanImages([]);
     scanAbortRef.current?.abort();
     enrichAbortRef.current?.abort();
@@ -396,6 +394,7 @@ export function EncuentroModal({
         name: identity.name.trim(),
         winery: identity.winery.trim(),
         vintage: identity.vintage,
+        cavataleRating: research.cavataleRating,
         kimiTalkHook: research.kimiTalkHook,
         kimiCuriosity: research.kimiCuriosity,
         kimiPairings: research.kimiPairings,
@@ -645,8 +644,18 @@ export function EncuentroModal({
 
         {step === "story" ? (
           <div className="space-y-4">
-            <div className="rounded-[10px] border border-[var(--line)] bg-[rgba(255,252,247,0.55)] px-3 py-2.5">
-              <p className="font-medium text-ink">{identity.name}</p>
+            <div className="sticky top-0 z-10 -mx-4 border-b border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 sm:static sm:mx-0 sm:rounded-[10px] sm:border sm:border-[var(--line)] sm:bg-[rgba(255,252,247,0.55)] sm:px-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-medium text-ink">{identity.name}</p>
+                {research.cavataleRating != null ? (
+                  <p className="display shrink-0 text-2xl leading-none tabular-nums text-ink">
+                    {formatCavataleRating(research.cavataleRating)}
+                    <span className="ml-1.5 align-middle font-sans text-[11px] font-normal uppercase tracking-[0.14em] text-ink-soft">
+                      {t("wine.rating")}
+                    </span>
+                  </p>
+                ) : null}
+              </div>
               <p className="text-xs text-ink-soft">
                 {[
                   identity.winery,
@@ -714,6 +723,14 @@ export function EncuentroModal({
                       {research.kimiCuriosity}
                     </p>
                   ) : null}
+                  {research.cavataleRating != null ? (
+                    <CavataleRatingCard
+                      rating={research.cavataleRating}
+                      parts={research.cavataleParts}
+                      evidence={research.cavataleEvidence}
+                      rubric={t("scan.cavataleRubric")}
+                    />
+                  ) : null}
                   {thinHint ? (
                     <p className="text-sm text-ink-soft">
                       {t("scan.thinStoryHint")}
@@ -762,30 +779,6 @@ export function EncuentroModal({
                       t("wine.retellQuiet")
                     )}
                   </button>
-
-                  {research.cavataleRating != null ? (
-                    <div>
-                      <button
-                        type="button"
-                        className="min-h-[44px] text-sm font-medium text-ink underline-offset-2 hover:underline"
-                        onClick={() => setShowExtras((v) => !v)}
-                      >
-                        {showExtras
-                          ? t("wine.seeLessBottle")
-                          : t("wine.seeMoreBottle")}
-                      </button>
-                      {showExtras ? (
-                        <div className="mt-3">
-                          <CavataleRatingCard
-                            rating={research.cavataleRating}
-                            parts={research.cavataleParts}
-                            evidence={research.cavataleEvidence}
-                            rubric={t("scan.cavataleRubric")}
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
                 </div>
               ) : null}
             </div>

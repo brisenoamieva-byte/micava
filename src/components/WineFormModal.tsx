@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { CavataleRatingParts } from "@/lib/cavatale-rating";
 import type { Wine, WineDraft } from "@/lib/types";
 import {
   countryDisplayName,
@@ -23,8 +24,10 @@ import {
   mergeScanPatchIntoDraft,
   missingScanFieldKeys,
   scanFieldsToDraftPatch,
+  type ScanLabelEnrichHint,
   type ScanLabelFields,
 } from "@/lib/scan-label";
+import { CavataleRatingCard } from "@/components/CavataleRatingCard";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
 import { useMoney } from "@/lib/money-provider";
@@ -42,6 +45,9 @@ type Props = {
   prefillDraft?: WineDraft | null;
   /** Label already scanned in the story step. */
   prefillLabelImage?: string | null;
+  /** Score from the story step — shown while placing the bottle. */
+  prefillRating?: number | null;
+  prefillParts?: CavataleRatingParts | null;
   editing?: Wine | null;
   onClose: () => void;
   onSubmit: (
@@ -117,6 +123,8 @@ export function WineFormModal({
   initialStep = "pick",
   prefillDraft = null,
   prefillLabelImage = null,
+  prefillRating = null,
+  prefillParts = null,
   editing = null,
   onClose,
   onSubmit,
@@ -150,6 +158,7 @@ export function WineFormModal({
   const [lastScanImages, setLastScanImages] = useState<string[]>([]);
   const scanAbortRef = useRef<AbortController | null>(null);
   const enrichAbortRef = useRef<AbortController | null>(null);
+  const pendingPriceRef = useRef<ScanLabelFields | null>(null);
 
   const catalog = useMemo(() => buildCatalog(wines), [wines]);
 
@@ -233,6 +242,95 @@ export function WineFormModal({
       enrichAbortRef.current?.abort();
     };
   }, []);
+
+  async function lookupShelfPrice(
+    fields: ScanLabelFields,
+    hint?: ScanLabelEnrichHint
+  ) {
+    if (!fields.name.trim()) {
+      pendingPriceRef.current = fields;
+      return;
+    }
+    pendingPriceRef.current = null;
+    enrichAbortRef.current?.abort();
+    const enrichAbort = new AbortController();
+    enrichAbortRef.current = enrichAbort;
+    setEnriching(true);
+    setSkipPriceWait(false);
+    const enrichTimeout = window.setTimeout(() => enrichAbort.abort(), 35_000);
+    try {
+      const enriched = await fetchEnrichLabel(
+        fields,
+        hint,
+        enrichAbort.signal,
+        clientCountryCodeHint()
+      );
+      if (enrichAbort.signal.aborted) return;
+      if (!enriched) {
+        pendingPriceRef.current = fields;
+        setScanHint((prev) =>
+          prev.includes(t("scan.priceNotFound"))
+            ? prev
+            : [prev, t("scan.priceNotFound")].filter(Boolean).join(" · ")
+        );
+        return;
+      }
+      let found: number | null = null;
+      setDraft((prev) => {
+        const tookPrice = prev.price == null && enriched.price != null;
+        found = tookPrice ? enriched.price : prev.price;
+        return {
+          ...mergeScanPatchIntoDraft(
+            prev,
+            scanFieldsToDraftPatch(enriched),
+            fields.confidence
+          ),
+          priceCurrency: tookPrice ? scanCurrency : prev.priceCurrency,
+        };
+      });
+      if (found == null) {
+        pendingPriceRef.current = { ...fields, ...enriched, name: fields.name };
+        setScanHint((prev) =>
+          prev.includes(t("scan.priceNotFound"))
+            ? prev
+            : [prev, t("scan.priceNotFound")].filter(Boolean).join(" · ")
+        );
+      }
+    } catch {
+      if (!enrichAbort.signal.aborted) pendingPriceRef.current = fields;
+    } finally {
+      window.clearTimeout(enrichTimeout);
+      if (enrichAbortRef.current === enrichAbort) enrichAbortRef.current = null;
+      setEnriching(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const name = draft.name.trim();
+    const base = pendingPriceRef.current;
+    if (!base || !name || draft.price != null) return;
+    const timer = window.setTimeout(() => {
+      const fields = pendingPriceRef.current;
+      if (!fields || !draft.name.trim() || draft.price != null) return;
+      pendingPriceRef.current = null;
+      void lookupShelfPrice(
+        {
+          ...fields,
+          name: draft.name.trim(),
+          winery: draft.winery.trim() || fields.winery,
+          country: draft.country.trim() || fields.country,
+          region: draft.region.trim() || fields.region,
+          type: draft.type.trim() || fields.type,
+          grape: draft.grape.trim() || fields.grape,
+          aging: draft.aging.trim() || fields.aging,
+          vintage: draft.vintage ?? fields.vintage,
+        },
+        undefined
+      );
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [open, draft.name, draft.winery, draft.vintage, draft.price]);
 
   if (!open) return null;
 
@@ -346,6 +444,7 @@ export function WineFormModal({
             ? t("scan.lowConfidenceNotes", { notes: payload.fields.notes })
             : t("scan.lowConfidenceFix")
         );
+        await lookupShelfPrice(payload.fields, payload.enrichHint);
         return;
       }
 
@@ -397,45 +496,7 @@ export function WineFormModal({
       );
 
       if (shouldEnrich) {
-        const enrichAbort = new AbortController();
-        enrichAbortRef.current = enrichAbort;
-        setEnriching(true);
-        const enrichTimeout = window.setTimeout(
-          () => enrichAbort.abort(),
-          35_000
-        );
-        try {
-          const enriched = await fetchEnrichLabel(
-            fields,
-            payload.enrichHint,
-            enrichAbort.signal,
-            clientCountryCodeHint()
-          );
-          if (enriched && !enrichAbort.signal.aborted) {
-            const enrichPatch = scanFieldsToDraftPatch(enriched);
-            let newPrice: number | null = null;
-            setDraft((prev) => {
-              newPrice =
-                prev.price == null && enrichPatch.price != null
-                  ? enrichPatch.price
-                  : null;
-              const tookPrice = prev.price == null && enrichPatch.price != null;
-              return {
-                ...mergeScanPatchIntoDraft(prev, enrichPatch, fields.confidence),
-                priceCurrency: tookPrice ? scanCurrency : prev.priceCurrency,
-              };
-            });
-            applyFieldsHint(enriched, newPrice);
-          }
-        } catch {
-          /* keep vision-only result — user can still save */
-        } finally {
-          window.clearTimeout(enrichTimeout);
-          if (enrichAbortRef.current === enrichAbort) {
-            enrichAbortRef.current = null;
-          }
-          setEnriching(false);
-        }
+        await lookupShelfPrice(fields, payload.enrichHint);
       }
       return;
     } catch (e) {
@@ -537,6 +598,14 @@ export function WineFormModal({
                       : t("wine.anotherBottle")
                     : t("wine.newWine")}
             </h2>
+            {placingKnown && prefillRating != null ? (
+              <div className="mt-3">
+                <CavataleRatingCard
+                  rating={prefillRating}
+                  parts={prefillParts}
+                />
+              </div>
+            ) : null}
             <p className="mt-1 text-sm text-ink-soft">
               {editing
                 ? t("wine.editSubtitle")

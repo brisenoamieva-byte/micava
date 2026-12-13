@@ -110,6 +110,7 @@ export function buildMesaShareText(
     | "name"
     | "winery"
     | "vintage"
+    | "cavataleRating"
     | "kimiTalkHook"
     | "kimiCuriosity"
     | "kimiPairings"
@@ -119,9 +120,14 @@ export function buildMesaShareText(
 ): string {
   const en = uiLocale(locale) === "en";
   const pairing = wine.kimiPairings?.[0];
+  const ratingLine =
+    wine.cavataleRating != null
+      ? `Cavatale ${formatCavataleRating(wine.cavataleRating)}`
+      : null;
   return [
     wine.name,
     [wine.winery, wine.vintage].filter(Boolean).join(" · "),
+    ratingLine,
     wine.slot ? `${en ? "Slot" : "Hueco"} ${wine.slot}` : null,
     wine.kimiTalkHook ? `\n${wine.kimiTalkHook}` : null,
     wine.kimiCuriosity ? `\n${en ? "Note" : "Dato"}: ${wine.kimiCuriosity}` : null,

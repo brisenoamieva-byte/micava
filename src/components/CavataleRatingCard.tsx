@@ -18,6 +18,8 @@ type Props = {
   evidence?: CavataleRatingEvidence | null;
   /** Compact rubric line under the total. */
   rubric?: string;
+  /** Show axes / composition without a second click. */
+  defaultOpen?: boolean;
 };
 
 /** Wine-toned fills for the axes (monochrome progression, not a rainbow). */
@@ -37,9 +39,10 @@ export function CavataleRatingCard({
   parts,
   evidence,
   rubric,
+  defaultOpen = false,
 }: Props) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const rows = parts ? buildCavataleAxisBreakdown(parts) : null;
   const contributionTotal =
     rows?.reduce((sum, row) => sum + Math.max(0, row.contribution), 0) ?? 0;
@@ -57,10 +60,21 @@ export function CavataleRatingCard({
         {rubric ?? t("wine.cavataleRubric")}
       </p>
 
+      {rows ? (
+        <div className="mt-3">
+          <CompositionStrip
+            rows={rows}
+            contributionTotal={contributionTotal}
+            label={t("wine.cavataleBreakdown.composeLabel")}
+            axisLabel={(key) => t(`wine.cavataleBreakdown.axes.${key}`)}
+          />
+        </div>
+      ) : null}
+
       {hasDetails ? (
         <button
           type="button"
-          className="mt-3 text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+          className="mt-3 min-h-[44px] text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
@@ -71,14 +85,7 @@ export function CavataleRatingCard({
       ) : null}
 
       {open && rows ? (
-        <div className="mt-3 space-y-3 border-t border-[rgba(110,31,44,0.16)] pt-3">
-          <CompositionStrip
-            rows={rows}
-            contributionTotal={contributionTotal}
-            label={t("wine.cavataleBreakdown.composeLabel")}
-            axisLabel={(key) => t(`wine.cavataleBreakdown.axes.${key}`)}
-          />
-
+        <div className="mt-1 space-y-3 border-t border-[rgba(110,31,44,0.16)] pt-3">
           <ul className="space-y-2.5">
             {rows.map((row) => (
               <li key={row.key}>

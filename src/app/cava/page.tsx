@@ -165,6 +165,9 @@ export default function CavaPage() {
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [locateTargetId, setLocateTargetId] = useState<string | null>(null);
   const pendingStoryRef = useRef<KimiResearch | null>(null);
+  const [formStoryPreview, setFormStoryPreview] = useState<KimiResearch | null>(
+    null
+  );
   const [locateToken, setLocateToken] = useState(0);
   const [locateToast, setLocateToast] = useState<string | null>(null);
   /** After CSV/Excel import: ids still waiting for a map slot. */
@@ -493,6 +496,7 @@ export default function CavaPage() {
     }
   ) {
     pendingStoryRef.current = null;
+    setFormStoryPreview(null);
     setEditing(null);
     setFormSlot(slot);
     setFormInitialStep(opts?.step ?? "pick");
@@ -1701,9 +1705,12 @@ export default function CavaPage() {
         initialStep={formInitialStep}
         prefillDraft={formPrefill}
         prefillLabelImage={formLabelImage}
+        prefillRating={formStoryPreview?.cavataleRating ?? null}
+        prefillParts={formStoryPreview?.cavataleParts ?? null}
         editing={editing}
         onClose={() => {
           pendingStoryRef.current = null;
+          setFormStoryPreview(null);
           setFormOpen(false);
           setEditing(null);
           setFormSlot("");
@@ -1794,6 +1801,7 @@ export default function CavaPage() {
             labelImageDataUrl: extras?.labelImageDataUrl ?? null,
           });
           pendingStoryRef.current = extras?.research ?? null;
+          setFormStoryPreview(extras?.research ?? null);
         }}
       />
 

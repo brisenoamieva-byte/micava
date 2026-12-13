@@ -1,3 +1,5 @@
+import { FOUNDER_NOTIFY_EMAIL } from "@/lib/founder";
+
 export type SignupNotifyPayload = {
   email: string;
   displayName?: string | null;
@@ -56,10 +58,8 @@ async function sendDiscordOrSlack(
   });
 }
 
-const DEFAULT_FOUNDER_EMAIL = "brisenoamieva@gmail.com";
-
 function founderEmail(): string {
-  return process.env.FOUNDER_NOTIFY_EMAIL?.trim() || DEFAULT_FOUNDER_EMAIL;
+  return process.env.FOUNDER_NOTIFY_EMAIL?.trim() || FOUNDER_NOTIFY_EMAIL;
 }
 
 async function sendResendEmail(
@@ -104,40 +104,74 @@ async function sendFormSubmitEmail(
   fields?: Record<string, string>
 ): Promise<void> {
   const to = founderEmail();
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://cavatale.com";
-  const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      Origin: origin,
-      Referer: `${origin}/`,
-    },
-    body: JSON.stringify({
-      _subject: subject,
-      _template: "table",
-      _captcha: "false",
-      message: text,
-      source,
-      ...fields,
-      ...(replyTo ? { _replyto: replyTo, email: replyTo } : {}),
-    }),
-  });
-  const body = await res.text().catch(() => "");
-  if (!res.ok) {
-    throw new Error(
-      `FormSubmit ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`
-    );
+  const params = new URLSearchParams();
+  params.set("_subject", subject);
+  params.set("_template", "table");
+  params.set("_captcha", "false");
+  params.set("message", text);
+  params.set("source", source);
+  if (fields) {
+    for (const [k, v] of Object.entries(fields)) params.set(k, v);
   }
-  try {
-    const parsed = JSON.parse(body) as { success?: string | boolean };
-    if (parsed.success === "false" || parsed.success === false) {
-      throw new Error(`FormSubmit rejected: ${body.slice(0, 200)}`);
+  if (replyTo) {
+    params.set("_replyto", replyTo);
+    params.set("email", replyTo);
+  }
+
+  const encoded = encodeURIComponent(to);
+  const attempts: { url: string; headers: Record<string, string>; body: string }[] =
+    [
+      {
+        url: `https://formsubmit.co/${encoded}`,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+        },
+        body: params.toString(),
+      },
+      {
+        url: `https://formsubmit.co/ajax/${encoded}`,
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          _subject: subject,
+          _template: "table",
+          _captcha: "false",
+          message: text,
+          source,
+          ...fields,
+          ...(replyTo ? { _replyto: replyTo, email: replyTo } : {}),
+        }),
+      },
+    ];
+
+  let lastError = "FormSubmit failed";
+  for (const attempt of attempts) {
+    const res = await fetch(attempt.url, {
+      method: "POST",
+      headers: attempt.headers,
+      body: attempt.body,
+      redirect: "follow",
+    });
+    const body = await res.text().catch(() => "");
+    if (!res.ok) {
+      lastError = `FormSubmit ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`;
+      continue;
     }
-  } catch (e) {
-    if (e instanceof Error && e.message.startsWith("FormSubmit")) throw e;
+    try {
+      const parsed = JSON.parse(body) as { success?: string | boolean };
+      if (parsed.success === "false" || parsed.success === false) {
+        lastError = `FormSubmit rejected: ${body.slice(0, 200)}`;
+        continue;
+      }
+    } catch {
+      /* HTML thank-you page still counts as delivered */
+    }
+    return;
   }
+  throw new Error(lastError);
 }
 
 /**

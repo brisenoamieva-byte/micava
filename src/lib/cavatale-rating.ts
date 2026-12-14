@@ -5,7 +5,8 @@
  * para abrir y contar algo verdadero — anclada al consenso público?”
  *
  * When a market consensus (Vivino / Wine-Searcher) is available:
- *   Mercado  50% — public community/critic consensus (1–5), exact SKU only
+ *   Mercado  50% — public community/critic consensus (1–5)
+ *              exact vintage OR same-line all-vintages (fair for new years)
  *   Oficio   22% — craft of the line + aging signal
  *   Lugar    12% — place specificity + character
  *   Gente     9% — named humans / human link
@@ -17,6 +18,8 @@
  * LLM classifies evidence enums + cites; server sanitizes once after majority
  * vote and applies the fixed formula. Same evidence + same market → same score.
  * Stability comes from method agreement (×3 classify), not freezing scores.
+ * Fairness: commercial known brands score as sound/typical, not basic/commodity;
+ * market all-vintages of the same line anchors new vintages instead of null.
  */
 
 /** Judged axes; `market` is optional — present → hybrid weights. */
@@ -969,17 +972,22 @@ Devuelve SOLO JSON:
 ratingEvidence {craft, people, placeFacts, tellability, distinctiveness, agingTier, craftCite, peopleCite, placeCite, tellCite, distinctCite}
 
 ### Anclas de calibración (OBLIGATORIAS)
-1) Commodity / supermercado sin gente ni lugar propio (Faustino entry, Campo Viejo entry):
-   craft=basic|sound, people=none|generic, placeFacts=regionOnly, tellability=mild|none, distinctiveness=commodity|typical.
-2) Línea de ENTRADA de casa seria (ej. Finca Resalso / Emilio Moro joven-entry; Celeste entry):
+1) Commodity / marca blanca / súper SIN marca propia reconocible:
+   craft=basic|sound, people=none|generic, placeFacts=regionOnly|none, tellability=none|mild, distinctiveness=commodity.
+2) Línea COMERCIAL de marca conocida (ej. Meiomi Pinot Noir California; blends multi-AVA / “California” genérico; marcas de volumen con fundador público):
+   craft=sound (NO basic por ser comercial; NO fine por marketing). people=named SOLO si el fundador/enólogo es público y VERIFICABLE (ej. Joe Wagner → Meiomi); si no → generic.
+   placeFacts=regionOnly si solo hay estado/país/región amplia (California, Mendoza…); NO bottleSpecific sin AVA/pueblo/viña.
+   tellability=mild. distinctiveness=typical (NO commodity si la marca tiene identidad propia; NO distinct/rare).
+   agingTier=entry salvo crianza explícita en ficha.
+3) Línea de ENTRADA de casa seria (ej. Finca Resalso / Emilio Moro joven-entry; Celeste entry):
    craft=sound (NO fine). people=named SOLO si el nombre público es real y conocido (Emilio Moro, Torres…).
    placeFacts=bottleSpecific solo con pueblo/viñedo citado (Pesquera…); si solo “Ribera” → regionOnly.
    tellability=mild|strong. distinctiveness=typical (NO distinct/rare: es la línea accesible).
-3) Casa seria de DO con pueblo/milla de oro / viñedo propio + línea ALTA (Lleiroso Valbuena, Malleolus, iconos):
+4) Casa seria de DO con pueblo/milla de oro / viñedo propio + línea ALTA (Lleiroso Valbuena, Malleolus, iconos):
    craft=sound|fine según ESA línea. placeFacts=bottleSpecific con pueblo/paraje.
    people=named solo con fundador/familia VERIFICABLE. tellability=mild|strong. distinctiveness=typical|distinct.
-4) Boutique íntima con parcela + vínculo humano rico: intimate/rich/magnetic solo con citas reales.
-5) Prohibido: outstanding/rare por marketing; prohibido tratar Resalso/entry como fine+distinct; prohibido inventar people=named sin certeza.
+5) Boutique íntima con parcela + vínculo humano rico: intimate/rich/magnetic solo con citas reales.
+6) Prohibido: outstanding/rare por marketing; prohibido tratar Resalso/entry o Meiomi-like como fine+distinct; prohibido inventar people=named sin certeza; prohibido castigar a basic+commodity una marca comercial conocida con tipicidad clara.
 
 ### Consistencia
 - Si hay evidencia previa y los hechos públicos no cambiaron, REUTILIZA los mismos enums.
@@ -1047,11 +1055,14 @@ Pregunta: ¿qué tan fuerte es esta botella como elección de cava para abrir y 
 NO es solo Vivino. NO es solo folklore. Es consenso de mercado + ADN Cavatale.
 
 El SERVIDOR:
-1) busca consenso público (Vivino 1–5 y/o Wine-Searcher 0–100) con web search,
+1) busca consenso público (Vivino 1–5 y/o Wine-Searcher 0–100) con web search
+   (misma cosecha o all-vintages de la MISMA línea; no otra variante),
 2) baja enums sin cita suficiente,
 3) calcula el total con pesos fijos:
    CON consenso: 50% Mercado · 22% Oficio · 12% Lugar · 9% Gente · 7% Mesa.
    SIN consenso: 40% Oficio · 20% Lugar · 20% Gente · 20% Mesa.
+Justicia: el consenso público ancla el total; la evidencia no debe hundir una línea
+comercial tipica a “fracaso” ni inflar marketing a icono.
 
 Devuelve OBLIGATORIAMENTE ratingEvidence si la identidad es clara.
 NUNCA uses cavataleRating libre como fuente de verdad.
@@ -1078,12 +1089,14 @@ tellability: none / mild / strong / magnetic
 distinctiveness: commodity / typical / distinct / rare
 agingTier: none / entry / aged / reservaPlus
 
-### Anti-inflado y anti-castigo
+### Anti-inflado y anti-castigo (justicia)
 - Sin cita → el servidor degrada. No inventes citas ni biografías.
 - Misma evidencia → mismos enums.
 - No regales outstanding/rich/magnetic/rare.
 - Línea de entrada de casa seria (Finca Resalso / Emilio Moro entry): craft=sound, distinctiveness=typical, people=named. NO fine+distinct.
+- Línea comercial de marca conocida / blend multi-región (Meiomi Pinot California, etc.): craft=sound, distinctiveness=typical, placeFacts=regionOnly, tellability=mild; people=named solo con fundador verificable. NO basic+commodity (eso es marca blanca sin identidad).
 - No trates como commodity una bodega seria de pueblo/milla de oro con proyecto real.
 - Casa con fundador público VERIFICABLE → people=named con cita real. Si no estás seguro del nombre → no inventes; people=none|generic.
 - Si la evidencia previa ya era precisa y los hechos no cambiaron → mismos enums (estabilidad).
+- El consenso Vivino lo fija el servidor: tú no lo inventes NI castigues la evidencia para “compensar” un Vivino alto o bajo.
 - NUNCA menciones Vivino en summary/curiosity/talkHook/pairingNote.`;

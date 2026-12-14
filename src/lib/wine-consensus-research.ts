@@ -116,9 +116,11 @@ Devuelve SOLO JSON:
 
 matchKind:
 - exact: misma línea/designación y preferible misma cosecha (o claramente esa SKU).
-- all_vintages: solo hay promedio “all vintages” / sin cosecha.
+- all_vintages: promedio de la MISMA línea/designación sin desglose por cosecha (válido y preferible a null cuando la añada es nueva o hay pocas reseñas de ese año).
 - wrong_variant: el hit es otra crianza, otra uva, otra línea de la casa, o botella distinta.
-- unknown: no queda claro.`;
+- unknown: no queda claro.
+
+Regla de justicia: si encuentras Vivino/WS de la misma línea (Meiomi Pinot Noir, etc.) pero solo “all vintages” o la añada pedida aún no tiene masa de reviews → matchKind=all_vintages + números reales. NO dejes vivino=null por no hallar la cosecha exacta. wrong_variant solo si es OTRA línea/crianza/uva.`;
 }
 
 function buildConsensusUser(wine: WineConsensusIdentity): string {
@@ -135,8 +137,10 @@ function buildConsensusUser(wine: WineConsensusIdentity): string {
 - Crianza / designación: ${wine.aging || "—"}
 - Cosecha: ${vintage}
 
-Busca Vivino average (1–5) y Wine-Searcher aggregate (≈0–100) de ESTA SKU.
-Si solo hay “all vintages” o otra crianza/línea → matchKind correspondiente y puedes poner números en vivino/wineSearcher100, pero anótalo.
+Busca Vivino average (1–5) y Wine-Searcher aggregate (≈0–100) de ESTA línea.
+Prioridad: (1) misma cosecha si existe con reviews, (2) all vintages de la MISMA línea, (3) null solo si no hay hit fiable.
+Si la cosecha es reciente y solo hay all-vintages de esa línea → matchKind=all_vintages (NO null).
+Otra crianza/uva/línea de la casa → matchKind=wrong_variant.
 JSON final obligatorio.`;
 }
 
@@ -222,10 +226,11 @@ export async function researchWineMarketConsensus(options: {
           ? ("unknown" as const)
           : null;
 
-    // Hybrid market axis only accepts an exact SKU match (line+aging+grape+vintage when known).
+    // Hybrid market: exact SKU OR same-line all-vintages (fair for new vintages).
+    // Still reject wrong_variant / unknown / low confidence.
     const usableForHybrid =
       blended != null &&
-      matchKind === "exact" &&
+      (matchKind === "exact" || matchKind === "all_vintages") &&
       confidence !== "low";
     const score = usableForHybrid
       ? stabilizeMarketScore(priorScore ?? null, blended)
@@ -236,7 +241,7 @@ export async function researchWineMarketConsensus(options: {
         score: null,
         vivino,
         wineSearcher100: wsOk,
-        source: usableForHybrid ? source : null,
+        source: null,
         confidence,
         matchKind,
         notes: asStr(raw.notes),
@@ -244,9 +249,7 @@ export async function researchWineMarketConsensus(options: {
         error:
           matchKind === "wrong_variant"
             ? "El rating público es de otra variante (crianza/uva/línea)."
-            : matchKind === "all_vintages"
-              ? "Solo hay rating all-vintages; no se usa en el score híbrido."
-              : "Sin rating público exacto para esta botella.",
+            : "Sin rating público fiable de esta línea para el score híbrido.",
       };
     }
 

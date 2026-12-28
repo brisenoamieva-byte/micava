@@ -1,0 +1,50 @@
+import type { Wine } from "@/lib/types";
+
+let seq = 0;
+
+export function makeWine(overrides: Partial<Wine> = {}): Wine {
+  seq += 1;
+  return {
+    id: `w${seq}`,
+    cellarId: null,
+    slot: null,
+    col: null,
+    row: null,
+    country: "",
+    region: "",
+    type: "Tinto",
+    winery: "",
+    name: `Vino ${seq}`,
+    aging: "",
+    grape: "",
+    vintage: null,
+    vivino: null,
+    cavataleRating: null,
+    cavataleParts: null,
+    cavataleEvidence: null,
+    price: null,
+    priceCurrency: null,
+    purchasePrice: null,
+    externalRating: null,
+    ratingSource: null,
+    lastCheckedAt: null,
+    matchConfidence: null,
+    labelImageUrl: null,
+    kimiVivino: null,
+    kimiPrice: null,
+    kimiPriceCurrency: null,
+    kimiPriceSource: null,
+    kimiPriceConfidence: null,
+    kimiPriceNotes: null,
+    kimiPriceCheckedAt: null,
+    kimiSummary: null,
+    kimiCuriosity: null,
+    kimiTalkHook: null,
+    kimiPairings: null,
+    kimiPairingNote: null,
+    kimiCheckedAt: null,
+    kimiConfidence: null,
+    kimiUserNote: null,
+    ...overrides,
+  };
+}

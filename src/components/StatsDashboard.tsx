@@ -333,27 +333,31 @@ export function StatsDashboard({
                 : t("stats.valueEmpty")
             }
           />
-          <div className="panel-quiet col-span-2 flex items-center gap-3 px-3 py-3 sm:col-span-2">
-            <OccupancyRing value={insights.occupancy} size="sm" />
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-                {t("stats.occupancy")}
-              </p>
-              <p className="display mt-0.5 text-xl leading-none text-ink">
-                {Math.round(insights.occupancy * 100)}%
-              </p>
-              <p className="mt-1 text-[11px] leading-snug text-ink-soft">
-                {t("stats.occupancyOf", {
-                  used: insights.totalSlots - insights.emptySlots,
-                  total: insights.totalSlots,
-                })}
-                {" · "}
-                {insights.unitCount > 1
-                  ? t("stats.unitsCount", { count: insights.unitCount })
-                  : insights.occupancyLabel}
-              </p>
+          {insights.occupancy != null &&
+          insights.totalSlots != null &&
+          insights.emptySlots != null ? (
+            <div className="panel-quiet col-span-2 flex items-center gap-3 px-3 py-3 sm:col-span-2">
+              <OccupancyRing value={insights.occupancy} size="sm" />
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+                  {t("stats.occupancy")}
+                </p>
+                <p className="display mt-0.5 text-xl leading-none text-ink">
+                  {Math.round(insights.occupancy * 100)}%
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-ink-soft">
+                  {t("stats.occupancyOf", {
+                    used: insights.totalSlots - insights.emptySlots,
+                    total: insights.totalSlots,
+                  })}
+                  {" · "}
+                  {insights.unitCount > 1
+                    ? t("stats.unitsCount", { count: insights.unitCount })
+                    : insights.occupancyLabel}
+                </p>
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
       </section>
 

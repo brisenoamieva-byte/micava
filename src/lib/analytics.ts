@@ -1,6 +1,6 @@
 import { isSpiritType } from "@/lib/bottle-types";
 import type { CellarLogEntry, CellarUnit, Wine } from "@/lib/types";
-import { GRID_COLS, GRID_ROWS, getEmptySlots } from "@/lib/wines";
+import { getEmptySlots } from "@/lib/wines";
 
 export type NamedCount = {
   name: string;
@@ -37,9 +37,10 @@ export type CellarInsights = {
   avgVivino: number | null;
   countries: number;
   regions: number;
-  occupancy: number;
-  emptySlots: number;
-  totalSlots: number;
+  /** Grid stats are null when no cellar units are known (nothing to measure against). */
+  occupancy: number | null;
+  emptySlots: number | null;
+  totalSlots: number | null;
   /** Single-unit grid size, e.g. "12×6". Prefer `unitCount` + i18n for multi-unit. */
   occupancyLabel: string;
   unitCount: number;
@@ -430,30 +431,26 @@ export function buildInsights(
   const winesOnly = wines.filter((w) => !isSpiritType(w.type));
   const spiritsOnly = wines.filter((w) => isSpiritType(w.type));
 
-  const units =
-    cellars.length > 0
-      ? cellars
-      : [
-          {
-            id: "__default",
-            name: "Principal",
-            cols: GRID_COLS,
-            rows: [...GRID_ROWS],
-            sortOrder: 0,
-          } satisfies CellarUnit,
-        ];
-
-  let emptySlots = 0;
-  let totalSlots = 0;
-  for (const unit of units) {
-    totalSlots += unit.cols * unit.rows.length;
-    emptySlots += getEmptySlots(wines, unit.cols, unit.rows, unit.id).length;
+  let emptySlots: number | null = null;
+  let totalSlots: number | null = null;
+  if (cellars.length > 0) {
+    emptySlots = 0;
+    totalSlots = 0;
+    for (const unit of cellars) {
+      totalSlots += unit.cols * unit.rows.length;
+      emptySlots += getEmptySlots(wines, unit.cols, unit.rows, unit.id).length;
+    }
   }
-  const occupiedGrid = totalSlots - emptySlots;
+  const occupancy =
+    totalSlots == null || emptySlots == null
+      ? null
+      : totalSlots
+        ? (totalSlots - emptySlots) / totalSlots
+        : 0;
 
   const occupancyLabel =
-    units.length === 1
-      ? `${units[0].cols}×${units[0].rows.length}`
+    cellars.length === 1
+      ? `${cellars[0].cols}×${cellars[0].rows.length}`
       : "";
 
   // Classification bands: only bottles with a real Cavatale rating.
@@ -547,11 +544,11 @@ export function buildInsights(
     avgVivino: avgCavatale,
     countries: new Set(wines.map((w) => w.country).filter(Boolean)).size,
     regions: new Set(wines.map((w) => w.region).filter(Boolean)).size,
-    occupancy: totalSlots ? occupiedGrid / totalSlots : 0,
+    occupancy,
     emptySlots,
     totalSlots,
     occupancyLabel,
-    unitCount: units.length,
+    unitCount: cellars.length,
     byCountry: groupCount(wines, (w) => w.country, (w) => shownPrice(w) ?? 0),
     byType: groupCount(wines, (w) => w.type, (w) => shownPrice(w) ?? 0),
     byRegion: groupCount(wines, (w) => w.region, (w) => shownPrice(w) ?? 0).slice(0, 8),

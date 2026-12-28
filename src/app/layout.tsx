@@ -6,6 +6,7 @@ import { LocaleProvider } from "@/lib/i18n";
 import { MoneyProvider } from "@/lib/money-provider";
 import { PasswordRecoveryRedirect } from "@/components/PasswordRecoveryRedirect";
 import { PwaRegister } from "@/components/PwaRegister";
+import { TelemetryBoot } from "@/components/TelemetryBoot";
 import "./globals.css";
 
 const outfit = Nunito({
@@ -108,6 +109,7 @@ export default function RootLayout({
               <PasswordRecoveryRedirect />
               {children}
               <PwaRegister />
+              <TelemetryBoot />
             </CellarProvider>
           </AuthProvider>
           </MoneyProvider>

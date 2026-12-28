@@ -21,6 +21,7 @@ import type { Encounter, EncounterDraft, WineDraft } from "@/lib/types";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
 import { buildMesaShareText, shareTextWithImages } from "@/lib/share-wine";
+import { track } from "@/lib/telemetry";
 import { countryDisplayName, formatCavataleRating } from "@/lib/wines";
 
 type Step = "identify" | "story";
@@ -158,6 +159,7 @@ function EncuentroSheet({
     const abort = new AbortController();
     scanAbortRef.current = abort;
     const timeoutId = window.setTimeout(() => abort.abort(), 45_000);
+    track("scan_started", { source: "encounter", images: urls.length });
 
     try {
       const { status, payload } = await fetchScanLabel(
@@ -167,6 +169,14 @@ function EncuentroSheet({
       );
 
       if ((status === 200 || status === 422) && payload.fields) {
+        if (status === 200) {
+          track("scan_succeeded", {
+            source: "encounter",
+            confidence: payload.fields.confidence ?? null,
+          });
+        } else {
+          track("scan_failed", { source: "encounter", reason: "low_confidence" });
+        }
         const patch = scanFieldsToDraftPatch(payload.fields);
         const merged = mergeScanPatchIntoDraft(
           toWineDraft(identity),
@@ -260,10 +270,13 @@ function EncuentroSheet({
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
+        track("scan_failed", { source: "encounter", reason: "aborted" });
         setError(t("scan.scanAborted"));
       } else if (e instanceof TypeError) {
+        track("scan_failed", { source: "encounter", reason: "offline" });
         setError(t("scan.scanNoConnection"));
       } else {
+        track("scan_failed", { source: "encounter", reason: "error" });
         setError(e instanceof Error ? e.message : t("scan.scanError"));
       }
     } finally {
@@ -348,7 +361,9 @@ function EncuentroSheet({
       setResearch(payload.research);
       setIdentity((prev) => fillIdentityFromStory(prev, payload.research));
       const quality = assessKimiStoryQuality(payload.research);
-      setThinHint(Boolean(payload.thinStory) || quality.thin);
+      const thin = Boolean(payload.thinStory) || quality.thin;
+      setThinHint(thin);
+      track("story_generated", { source: "encounter", thin });
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         setError(t("scan.researchAborted"));
@@ -369,6 +384,7 @@ function EncuentroSheet({
   );
 
   async function handleShareWhatsapp() {
+    track("share_clicked", { kind: "mesa", source: "encounter" });
     const text = buildMesaShareText(
       {
         name: identity.name.trim(),

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
+import { markOAuthIntent, type OAuthIntent } from "@/lib/telemetry";
 
 type Props = {
   next?: string;
@@ -11,12 +12,15 @@ type Props = {
   inviteCode?: string;
   /** Validate invite (and store cookie) before redirecting to Google. */
   onBeforeOAuth?: () => Promise<boolean>;
+  /** Which funnel event fires once the user is back with a session. */
+  intent?: OAuthIntent;
 };
 
 export function GoogleAuthButton({
   next = "/cava",
   label,
   onBeforeOAuth,
+  intent = "login",
 }: Props) {
   const t = useT();
   const [loading, setLoading] = useState(false);
@@ -45,6 +49,7 @@ export function GoogleAuthButton({
           return;
         }
       }
+      markOAuthIntent(intent);
       const readyRes = await fetch("/api/auth/google/ready", { cache: "no-store" });
       const ready = (await readyRes.json()) as { direct?: boolean };
       if (ready.direct) {

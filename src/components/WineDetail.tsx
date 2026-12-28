@@ -21,6 +21,7 @@ import {
   buildWineShareText,
   shareTextWithImages,
 } from "@/lib/share-wine";
+import { track } from "@/lib/telemetry";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
 import { AiTheaterStatus } from "@/components/AiTheaterStatus";
@@ -348,6 +349,7 @@ function WineDetailView({
 
   async function handleShare(kind: "full" | "mesa" = "full") {
     if (!wine) return;
+    track("share_clicked", { kind, source: "cellar" });
     const text =
       kind === "mesa"
         ? buildMesaShareText(wine, locale)
@@ -456,6 +458,11 @@ function WineDetailView({
       const thin =
         payload.thinStory === true || isThinKimiStory(research);
       setThinStoryHint(thin);
+      track("story_generated", {
+        source: "cellar",
+        thin,
+        correction: Boolean(correctionFromSubmit),
+      });
       let hint =
         n > 1
           ? t("wine.storyApplied", { count: n })

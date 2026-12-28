@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { track } from "@/lib/telemetry";
 import { useHydrated, useLocalStorage } from "@/lib/use-browser-state";
 
 const DISMISSED_KEY = "micava.install.dismissed";
@@ -56,6 +57,17 @@ export function InstallAppHint() {
     window.addEventListener("beforeinstallprompt", onBip);
     return () => window.removeEventListener("beforeinstallprompt", onBip);
   }, [dismissed]);
+
+  const shownPlatform = dismissed
+    ? null
+    : deferred
+      ? "android"
+      : showIosTip
+        ? "ios"
+        : null;
+  useEffect(() => {
+    if (shownPlatform) track("install_prompt_shown", { platform: shownPlatform });
+  }, [shownPlatform]);
 
   function dismiss() {
     setDismissedStored("1");

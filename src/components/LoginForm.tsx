@@ -8,6 +8,7 @@ import { AuthDivider, GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useT } from "@/lib/i18n";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { track } from "@/lib/telemetry";
 
 export function LoginForm() {
   const t = useT();
@@ -45,6 +46,7 @@ export function LoginForm() {
         setError(err.message);
         return;
       }
+      track("login_completed", { method: "email" });
       router.replace(next);
       router.refresh();
     } catch (err) {

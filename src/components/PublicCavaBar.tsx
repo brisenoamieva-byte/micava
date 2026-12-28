@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useLocale } from "@/lib/i18n";
+import { PUBLIC_SIGNUP_HREF } from "@/lib/share-wine";
 
 export function PublicCavaBar({
   signedIn,
@@ -31,7 +32,7 @@ export function PublicCavaBar({
           </Link>
         ) : (
           <Link
-            href="/registro"
+            href={PUBLIC_SIGNUP_HREF}
             className="btn btn-primary min-h-[40px] px-3 text-sm"
           >
             {en ? "Create my cellar" : "Crear mi cava"}

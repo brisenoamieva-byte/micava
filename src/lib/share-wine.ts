@@ -4,9 +4,32 @@ import { formatAsDisplay } from "@/lib/money";
 
 export const CAVATALE_URL = "https://cavatale.com";
 export const CAVATALE_REGISTRO_URL = `${CAVATALE_URL}/registro`;
+/** Signup CTA on a public cellar page. */
+export const PUBLIC_SIGNUP_HREF = "/registro?from=public&utm_source=public_cellar";
 
 function uiLocale(locale?: string | null): "es" | "en" {
   return locale === "es" ? "es" : "en";
+}
+
+/** Brand link at the end of WhatsApp shares, tagged by share type. */
+export function buildShareBrandUrl(campaign: "wine" | "mesa"): string {
+  const params = new URLSearchParams({
+    utm_source: "whatsapp",
+    utm_medium: "share",
+    utm_campaign: campaign,
+  });
+  return `${CAVATALE_URL}/?${params.toString()}`;
+}
+
+/** Public cellar link for sharing/copying (the on-screen preview stays clean). */
+export function withCellarShareParams(url: string, handle: string): string {
+  const params = new URLSearchParams({
+    ref: handle,
+    utm_source: "whatsapp",
+    utm_medium: "share",
+    utm_campaign: "cellar",
+  });
+  return `${url}${url.includes("?") ? "&" : "?"}${params.toString()}`;
 }
 
 /** Registro link that pre-fills the invite code and opens in the sharer's language. */
@@ -18,6 +41,8 @@ export function buildRegistroInviteUrl(
   const lang = uiLocale(locale);
   const params = new URLSearchParams({ lang });
   if (code) params.set("codigo", code);
+  params.set("utm_source", "invite");
+  params.set("utm_medium", "whatsapp");
   return `${CAVATALE_REGISTRO_URL}?${params.toString()}`;
 }
 
@@ -97,7 +122,7 @@ export function buildWineShareText(
     story ? `\n${story}` : null,
     curiosity ? `\n${en ? "Curious fact" : "Dato curioso"}: ${curiosity}` : null,
     talkHook ? `\n${en ? "For the table" : "Para la mesa"}: ${talkHook}` : null,
-    `\n${CAVATALE_URL}`,
+    `\n${buildShareBrandUrl("wine")}`,
   ].filter((line): line is string => Boolean(line));
 
   return lines.join("\n");
@@ -132,7 +157,7 @@ export function buildMesaShareText(
     wine.kimiTalkHook ? `\n${wine.kimiTalkHook}` : null,
     wine.kimiCuriosity ? `\n${en ? "Note" : "Dato"}: ${wine.kimiCuriosity}` : null,
     pairing ? `\n${en ? "Table" : "Mesa"}: ${pairing}` : null,
-    `\n${CAVATALE_URL}`,
+    `\n${buildShareBrandUrl("mesa")}`,
   ]
     .filter((line): line is string => Boolean(line))
     .join("\n");

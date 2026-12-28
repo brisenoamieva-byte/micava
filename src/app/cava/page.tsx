@@ -35,6 +35,7 @@ import { useMoney } from "@/lib/money-provider";
 import { uploadLabelImage } from "@/lib/label-image";
 import { uniqueWinesByIdentity } from "@/lib/analytics";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { track } from "@/lib/telemetry";
 import { useLocalStorage, useLocationSearch } from "@/lib/use-browser-state";
 import type {
   DepartAction,
@@ -1716,6 +1717,10 @@ export default function CavaPage() {
           } else {
             const created = await addWineConfirmed(draft, story);
             if (!created) return false;
+            track("wine_added", {
+              source: story || extras?.labelImageDataUrl ? "scan" : "manual",
+              count: 1,
+            });
             pendingStoryRef.current = null;
             wineId = created.id;
             setSelectedId(created.id);
@@ -1805,6 +1810,9 @@ export default function CavaPage() {
         onClose={() => setImportCsvOpen(false)}
         onImport={(drafts) => {
           const created = addWines(drafts);
+          if (created.length) {
+            track("wine_added", { source: "import", count: created.length });
+          }
           const unplaced = created.filter((w) => wineNeedsMapSlot(w));
           if (addedToastTimerRef.current) {
             window.clearTimeout(addedToastTimerRef.current);

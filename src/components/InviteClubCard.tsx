@@ -12,6 +12,7 @@ import {
   buildInviteFriendText,
   openWhatsAppWithText,
 } from "@/lib/share-wine";
+import { track } from "@/lib/telemetry";
 
 type FounderPulse = {
   ok: true;
@@ -127,6 +128,7 @@ function InviteClubSheet({ onClose }: Pick<Props, "onClose">) {
     if (!invite?.code) return;
     try {
       await navigator.clipboard.writeText(invite.code);
+      track("invite_link_copied", { channel: "copy" });
       setHint(t("invite.codeCopied"));
       window.setTimeout(() => setHint(null), 2500);
     } catch {
@@ -139,6 +141,7 @@ function InviteClubSheet({ onClose }: Pick<Props, "onClose">) {
     // Copy code first so it's ready if they need it elsewhere.
     void navigator.clipboard.writeText(invite.code).catch(() => {});
     openWhatsAppWithText(buildInviteFriendText(invite.code, locale));
+    track("invite_link_copied", { channel: "whatsapp" });
     setHint(t("invite.whatsappOpened"));
     window.setTimeout(() => setHint(null), 3000);
   }

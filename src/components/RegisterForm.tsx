@@ -13,6 +13,7 @@ import {
 } from "@/lib/invite";
 import { useT } from "@/lib/i18n";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { track } from "@/lib/telemetry";
 import { useLocationSearch } from "@/lib/use-browser-state";
 
 function storePendingInvite(code: string) {
@@ -44,6 +45,13 @@ export function RegisterForm() {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const signupStartedRef = useRef(false);
+
+  function trackSignupStarted(method: "email" | "google") {
+    if (signupStartedRef.current) return;
+    signupStartedRef.current = true;
+    track("signup_started", { method });
+  }
 
   const search = useLocationSearch();
   const linkCode = inviteFromSearch(search);
@@ -122,6 +130,7 @@ export function RegisterForm() {
     setError(null);
     setInfo(null);
     setLoading(true);
+    trackSignupStarted("email");
     try {
       const normalized = await validateInvite(inviteCode);
       if (!normalized) return;
@@ -159,8 +168,10 @@ export function RegisterForm() {
         }).catch(() => {});
         router.replace("/cava");
         router.refresh();
+        track("signup_completed", { method: "email", pending: false });
         return;
       }
+      track("signup_completed", { method: "email", pending: true });
       setInfo(t("auth.confirmEmail"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.registerFailed"));
@@ -272,9 +283,11 @@ export function RegisterForm() {
       <AuthDivider />
       <GoogleAuthButton
         next="/cava"
+        intent="signup"
         inviteCode={inviteCode}
         onBeforeOAuth={async () => {
           setError(null);
+          trackSignupStarted("google");
           const normalized = await validateInvite(inviteCode);
           if (!normalized) return false;
           storePendingInvite(normalized);

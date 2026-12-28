@@ -19,7 +19,9 @@ import {
 import {
   buildPublicCellarShareText,
   shareOrCopyText,
+  withCellarShareParams,
 } from "@/lib/share-wine";
+import { track } from "@/lib/telemetry";
 import { useLocale, useT } from "@/lib/i18n";
 
 const COUNTRY_SUGGESTIONS = [
@@ -212,11 +214,12 @@ export function ShareCavaModal({ open, onClose }: Props) {
   function cellarUrlFor(handle: string): string {
     const origin =
       typeof window !== "undefined" ? window.location.origin : null;
-    return buildPublicCellarUrl(handle, origin);
+    return withCellarShareParams(buildPublicCellarUrl(handle, origin), handle);
   }
 
   async function shareMyCellarLink() {
     if (!shareableHandle) return;
+    track("share_clicked", { kind: "cellar", channel: "share" });
     const url = cellarUrlFor(shareableHandle);
     const result = await shareOrCopyText(
       buildPublicCellarShareText(url, locale),
@@ -232,6 +235,7 @@ export function ShareCavaModal({ open, onClose }: Props) {
 
   async function copyMyCellarLink() {
     if (!shareableHandle) return;
+    track("share_clicked", { kind: "cellar", channel: "copy" });
     const url = cellarUrlFor(shareableHandle);
     try {
       await navigator.clipboard.writeText(url);

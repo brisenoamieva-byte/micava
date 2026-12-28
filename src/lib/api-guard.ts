@@ -25,12 +25,7 @@ function isSupabaseConfigured(): boolean {
 
 function clientKey(request: Request, userId?: string | null): string {
   if (userId) return `user:${userId}`;
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  return `ip:${ip}`;
+  return `ip:${clientIp(request)}`;
 }
 
 function hitRateLimit(
@@ -120,6 +115,20 @@ export function guardNotifyRateLimit(request: Request, userId?: string | null): 
     };
   }
   return { ok: true, userId: userId ?? null };
+}
+
+/** First hop of x-forwarded-for, or x-real-ip. */
+export function clientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
+/** Soft rate limit for /api/events: 60 per minute per IP. */
+export function hitEventsRateLimit(request: Request): boolean {
+  return hitRateLimit(`events:ip:${clientIp(request)}`, 60, 60 * 1000);
 }
 
 /** Constant-time-ish compare for optional SIGNUP_NOTIFY_SECRET. */

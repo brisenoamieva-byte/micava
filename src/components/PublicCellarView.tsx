@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CountryFlag } from "@/components/CountryFlag";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
@@ -17,6 +17,8 @@ import {
   typeAccent,
 } from "@/lib/wines";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
+import { PUBLIC_SIGNUP_HREF } from "@/lib/share-wine";
+import { track } from "@/lib/telemetry";
 
 type BrowseMode = "pais" | "tipo" | "destacados";
 
@@ -81,6 +83,11 @@ export function PublicCellarView({
   const { dict, locale } = useLocale();
   const [mode, setMode] = useState<BrowseMode>("pais");
   const [query, setQuery] = useState("");
+
+  const viewContext = onBack ? "directory" : "standalone";
+  useEffect(() => {
+    track("public_cellar_viewed", { context: viewContext, guest: showSignupCta });
+  }, [viewContext, showSignupCta]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -213,7 +220,7 @@ export function PublicCellarView({
               {t("public.signupHint")}
             </p>
             <Link
-              href="/registro"
+              href={PUBLIC_SIGNUP_HREF}
               className="btn btn-primary mt-3 inline-flex min-h-[44px] items-center px-4 text-sm"
             >
               {t("public.createMyCellar")}
@@ -445,7 +452,7 @@ export function PublicCellarView({
             {t("public.sharedPreviewHint")}
           </p>
           <Link
-            href="/registro"
+            href={PUBLIC_SIGNUP_HREF}
             className="btn btn-primary mt-3 flex min-h-[44px] w-full items-center justify-center text-sm"
           >
             {t("public.createFree")}

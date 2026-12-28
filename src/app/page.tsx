@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-store";
 import { useCellar } from "@/lib/cellar-store";
 import { useT } from "@/lib/i18n";
 import { useMoney } from "@/lib/money-provider";
+import { track } from "@/lib/telemetry";
 import { cellarStats } from "@/lib/wines";
 
 const CONTACT_EMAIL = "brisenoamieva@gmail.com";
@@ -27,6 +28,10 @@ export default function HomePage() {
     [wines, priceOf]
   );
   const loggedIn = Boolean(user);
+
+  useEffect(() => {
+    track("landing_view");
+  }, []);
 
   const steps = [
     {
@@ -65,13 +70,18 @@ export default function HomePage() {
               </Link>
             ) : (
               <>
-                <Link href="/login" className="btn btn-ghost min-h-[44px] px-4 text-sm">
+                <Link
+                  href="/login"
+                  className="btn btn-ghost min-h-[44px] px-4 text-sm"
+                  onClick={() => track("cta_clicked", { cta: "signin", position: "header" })}
+                >
                   {t("landing.enter")}
                 </Link>
                 <div className="max-sm:hidden">
                   <Link
                     href="/registro"
                     className="btn btn-primary min-h-[44px] px-4 text-sm"
+                    onClick={() => track("cta_clicked", { cta: "invite", position: "header" })}
                   >
                     {t("landing.createCellar")}
                   </Link>
@@ -95,6 +105,9 @@ export default function HomePage() {
                 <Link
                   href={loggedIn ? "/cava" : "/registro"}
                   className="btn btn-primary min-h-[48px] w-full text-base sm:w-auto"
+                  onClick={() =>
+                    track("cta_clicked", { cta: "primary", position: "hero", loggedIn })
+                  }
                 >
                   {loggedIn ? t("landing.openMyCellar") : t("landing.startFree")}
                 </Link>
@@ -102,6 +115,7 @@ export default function HomePage() {
                   <Link
                     href="/login"
                     className="text-sm text-[#4f4a43] underline-offset-2 hover:underline"
+                    onClick={() => track("cta_clicked", { cta: "signin", position: "hero" })}
                   >
                     {t("landing.haveAccount")}
                   </Link>
@@ -177,6 +191,9 @@ export default function HomePage() {
             <Link
               href={loggedIn ? "/cava" : "/registro"}
               className="btn btn-primary min-h-[48px] w-full text-base sm:w-auto"
+              onClick={() =>
+                track("cta_clicked", { cta: "primary", position: "how", loggedIn })
+              }
             >
               {loggedIn ? t("landing.openMyCellar") : t("landing.startFree")}
             </Link>

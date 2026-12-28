@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
+import { track } from "@/lib/telemetry";
 
 /** Registers the service worker so the site can be installed as an app. */
 export function PwaRegister() {
+  useEffect(() => {
+    const onInstalled = () => track("pwa_installed");
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;

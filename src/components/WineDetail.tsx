@@ -16,6 +16,7 @@ import { formatCavataleRating, resolvePriceCurrency, typeAccent } from "@/lib/wi
 import { useMoney } from "@/lib/money-provider";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
 import { computeDrinkWindow, drinkStatus } from "@/lib/drink-window";
+import { shareWineCard } from "@/lib/share-card";
 import {
   buildMesaShareText,
   buildWineShareText,
@@ -104,6 +105,8 @@ function WineDetailView({
     formatCheckedAt(iso, uiLocale, t("wine.checkedNever"));
   const { format, original } = useMoney();
   const [shareHint, setShareHint] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [kimiLoading, setKimiLoading] = useState(false);
   const [kimiError, setKimiError] = useState("");
   const [researchJustDone, setResearchJustDone] = useState(false);
@@ -365,6 +368,38 @@ function WineDetailView({
       );
       window.setTimeout(() => setShareHint(null), 2500);
     }
+  }
+
+  async function handleShareCard() {
+    if (!wine || imageBusy) return;
+    setImageBusy(true);
+    setImageError(null);
+    track("share_clicked", { kind: "card", source: "cellar" });
+    const text = buildMesaShareText(wine, locale);
+    const result = await shareWineCard(
+      {
+        name: wine.name,
+        winery: wine.winery,
+        vintage: wine.vintage,
+        hook: wine.kimiTalkHook ?? "",
+        curiosity: wine.kimiCuriosity ?? "",
+        pairing: wine.kimiPairings?.[0] ?? "",
+        rating: wine.cavataleRating,
+        locale: locale === "es" ? "es" : "en",
+        format: "feed",
+      },
+      { text, title: wine.name }
+    );
+    if (result === "failed") {
+      setImageError(t("wine.shareImageFailed"));
+    } else if (result !== "cancelled") {
+      track("share_card_created", { source: "cellar", outcome: result });
+      if (result === "downloaded") {
+        setShareHint(t("wine.shareImageDownloaded"));
+        window.setTimeout(() => setShareHint(null), 2500);
+      }
+    }
+    setImageBusy(false);
   }
 
   async function handleKimiResearch(opts?: { userCorrection?: string }) {
@@ -824,6 +859,19 @@ function WineDetailView({
                 >
                   {shareHint ?? t("wine.shareMesa")}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost mt-2 min-h-[48px] w-full px-3 text-base disabled:opacity-60"
+                  disabled={imageBusy}
+                  onClick={() => void handleShareCard()}
+                >
+                  {imageBusy ? t("wine.shareImagePreparing") : t("wine.shareImage")}
+                </button>
+                {imageError ? (
+                  <p className="mt-2 text-sm text-[var(--wine)]" role="alert">
+                    {imageError}
+                  </p>
+                ) : null}
               </div>
               {wine.kimiSummary ? (
                 <div className="reveal-in-delay">
@@ -1136,6 +1184,14 @@ function WineDetailView({
                   onClick={() => void handleShare("full")}
                 >
                   {shareHint ?? t("common.share")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost min-h-[48px] min-w-0 w-full px-3 disabled:opacity-60"
+                  disabled={imageBusy}
+                  onClick={() => void handleShareCard()}
+                >
+                  {imageBusy ? t("wine.shareImagePreparing") : t("wine.shareImage")}
                 </button>
                 {onEdit ? (
                   <button

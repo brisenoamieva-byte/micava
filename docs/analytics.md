@@ -43,12 +43,18 @@ Embudo: **visita → registro → primera historia → compartir → invitar**, 
 | `scan_failed` | `EncuentroModal` | `source`, `reason`: `low_confidence` \| `aborted` \| `offline` \| `error` |
 | `story_generated` | `EncuentroModal`, `WineDetail` | `source`: `encounter` \| `cellar`; `thin`; `correction` |
 | `wine_added` | `/cava` | `source`: `scan` \| `manual` \| `import`; `count` |
-| `share_clicked` | `WineDetail`, `EncuentroModal`, `ShareCavaModal` | `kind`: `full` \| `mesa` \| `cellar` (`card` en S1-5); `source` / `channel` |
+| `share_clicked` | `WineDetail`, `EncuentroModal`, `ShareCavaModal` | `kind`: `full` \| `mesa` \| `cellar` \| `card`; `source` / `channel` |
 | `invite_link_copied` | `InviteClubCard` | `channel`: `copy` \| `whatsapp` |
 | `public_cellar_viewed` | `PublicCellarView` al montar | `context`: `standalone` \| `directory`; `guest` |
 | `install_prompt_shown` | `InstallAppHint` | `platform`: `android` \| `ios` |
 | `pwa_installed` | `PwaRegister` (`appinstalled`) | — |
-| `try_*`, `barcode_*`, `share_card_created` | Reservados para S1-3, S1-4 y S1-5 | — |
+| `try_opened` | `/try` al montar | — |
+| `try_scan_started` | `/try` | `images` |
+| `try_scan_succeeded` | `/try` | — |
+| `try_story_succeeded` | `/try` | — |
+| `try_cta_signup_clicked` | `/try` | `source`: `save` \| `header` |
+| `share_card_created` | `WineDetail`, `EncuentroModal` | `source`: `cellar` \| `encounter`; `outcome`: `shared` \| `cancelled` \| `downloaded` \| `failed` |
+| `barcode_scanned`, `barcode_found`, `barcode_not_found` | Reservados. El escaneo por código de barras no se publicó. | — |
 
 ## Consultas
 

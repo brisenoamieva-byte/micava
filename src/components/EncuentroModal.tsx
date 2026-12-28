@@ -20,6 +20,7 @@ import {
 import type { Encounter, EncounterDraft, WineDraft } from "@/lib/types";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
+import { shareWineCard } from "@/lib/share-card";
 import { buildMesaShareText, shareTextWithImages } from "@/lib/share-wine";
 import { track } from "@/lib/telemetry";
 import { countryDisplayName, formatCavataleRating } from "@/lib/wines";
@@ -124,6 +125,8 @@ function EncuentroSheet({
   const [thinHint, setThinHint] = useState(false);
   const [saved, setSaved] = useState(false);
   const [shareHint, setShareHint] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [scanImages, setScanImages] = useState<string[]>([]);
   const scanAbortRef = useRef<AbortController | null>(null);
   const enrichAbortRef = useRef<AbortController | null>(null);
@@ -411,6 +414,50 @@ function EncuentroSheet({
       );
       window.setTimeout(() => setShareHint(null), 2500);
     }
+  }
+
+  async function handleShareCard() {
+    if (imageBusy || !identity.name.trim()) return;
+    setImageBusy(true);
+    setImageError(null);
+    track("share_clicked", { kind: "card", source: "encounter" });
+    const text = buildMesaShareText(
+      {
+        name: identity.name.trim(),
+        winery: identity.winery.trim(),
+        vintage: identity.vintage,
+        cavataleRating: research.cavataleRating,
+        kimiTalkHook: research.kimiTalkHook,
+        kimiCuriosity: research.kimiCuriosity,
+        kimiPairings: research.kimiPairings,
+        slot: null,
+      },
+      locale
+    );
+    const result = await shareWineCard(
+      {
+        name: identity.name.trim(),
+        winery: identity.winery.trim(),
+        vintage: identity.vintage,
+        hook: research.kimiTalkHook ?? "",
+        curiosity: research.kimiCuriosity ?? "",
+        pairing: research.kimiPairings?.[0] ?? "",
+        rating: research.cavataleRating,
+        locale: locale === "es" ? "es" : "en",
+        format: "feed",
+      },
+      { text, title: identity.name.trim() }
+    );
+    if (result === "failed") {
+      setImageError(t("wine.shareImageFailed"));
+    } else if (result !== "cancelled") {
+      track("share_card_created", { source: "encounter", outcome: result });
+      if (result === "downloaded") {
+        setShareHint(t("wine.shareImageDownloaded"));
+        window.setTimeout(() => setShareHint(null), 2500);
+      }
+    }
+    setImageBusy(false);
   }
 
   function handleSave(alsoAdd: boolean) {
@@ -740,6 +787,19 @@ function EncuentroSheet({
                   >
                     {shareHint ?? t("scan.shareWhatsappFirst")}
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-[48px] w-full text-base disabled:opacity-60"
+                    disabled={imageBusy}
+                    onClick={() => void handleShareCard()}
+                  >
+                    {imageBusy ? t("wine.shareImagePreparing") : t("wine.shareImage")}
+                  </button>
+                  {imageError ? (
+                    <p className="text-sm text-[var(--wine)]" role="alert">
+                      {imageError}
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     className="btn btn-ghost min-h-[48px] w-full text-base disabled:opacity-60"

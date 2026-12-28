@@ -300,6 +300,7 @@ export function LabelPhotoCapture({
         capture="environment"
         className="sr-only"
         tabIndex={-1}
+        aria-label={t("scan.takePhoto")}
         onChange={(e) => void addFile(e.target.files?.[0])}
       />
       <input
@@ -308,6 +309,7 @@ export function LabelPhotoCapture({
         accept="image/*"
         className="sr-only"
         tabIndex={-1}
+        aria-label={t("scan.upload")}
         onChange={(e) => void addFile(e.target.files?.[0])}
       />
 

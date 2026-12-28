@@ -186,6 +186,11 @@ export function hitEventsRateLimit(request: Request): boolean {
   return hitRateLimit(`events:ip:${clientIp(request)}`, 60, 60 * 1000);
 }
 
+/** Soft rate limit for /api/share-card: 12 per minute per IP. */
+export function hitShareCardRateLimit(request: Request): boolean {
+  return hitRateLimit(`share-card:ip:${clientIp(request)}`, 12, 60 * 1000);
+}
+
 /** Constant-time-ish compare for optional SIGNUP_NOTIFY_SECRET. */
 export function timingSafeEqualString(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

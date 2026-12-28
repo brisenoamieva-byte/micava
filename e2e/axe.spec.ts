@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./helpers";
 
-const PAGES = ["/", "/login", "/privacidad", "/terminos", "/offline"];
+const PAGES = ["/", "/try", "/login", "/privacidad", "/terminos", "/offline"];
 
 test.describe("accessibility", () => {
   for (const path of PAGES) {

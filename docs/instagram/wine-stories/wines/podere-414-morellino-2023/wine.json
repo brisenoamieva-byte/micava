@@ -1,0 +1,89 @@
+{
+  "number": "001",
+  "lang": "en",
+  "wine": {
+    "name": "Morellino di Scansano",
+    "appellation": "DOCG",
+    "winery": "Podere 414",
+    "vintage": "2023",
+    "place": "Maremma, Tuscany"
+  },
+  "handles": {
+    "winery": "@podere414",
+    "location": "Magliano in Toscana"
+  },
+  "photo": {
+    "file": "assets/bottle.jpg",
+    "hookPosition": "100% 50%",
+    "feedSize": "128%",
+    "feedPosition": "78% 62%",
+    "archCrop": { "x": 470, "y": 500, "w": 640, "h": 800 }
+  },
+  "hook": {
+    "title": "Why is this wine<br>called <em>414</em>?",
+    "subtitle": "Morellino di Scansano 2023 · Maremma, Tuscany",
+    "tap": "Tap to find out"
+  },
+  "story": {
+    "eyebrow": "The story behind the name",
+    "big": "414",
+    "lead": "In 1960, land reform split the Maremma’s great estates into numbered farms for families from all over Italy.",
+    "body": "In 1998, one family bought farm No. <b>414</b> and kept the number. Behind it, one man’s promise.",
+    "facts": [
+      { "label": "Since", "value": "1998" },
+      { "label": "Vineyards", "value": "Magliano in Toscana" },
+      { "label": "Farming", "value": "100% organic" }
+    ],
+    "source": "Sources: Cavatale · podere414.it"
+  },
+  "person": {
+    "eyebrow": "The promise behind 414",
+    "quote": "Food must never run out again.",
+    "name": "Giuseppe Valiani,",
+    "role": "“Il Bersagliere” · b. 1921",
+    "body": "Captured in Libya at 20, he spent five years as a prisoner of war in India. He came home, became a teacher and a farmer, and in 1998 bought this farm with his grandson, Simone Castelli.",
+    "kicker": "Their Riserva, Vigna del Bersagliere, ages five years. As long as he waited to come home.",
+    "source": "Story: Podere 414"
+  },
+  "verdict": {
+    "score": 3.8,
+    "axes": { "market": null, "taste": 3.5, "originality": 4.0, "story": 3.5, "table": 4.5 },
+    "status": "Still young",
+    "statusKey": "young",
+    "window": "",
+    "peak": "~2035",
+    "price": "MX$560"
+  },
+  "app": {
+    "typeRegion": "Red · Tuscany",
+    "flag": "it",
+    "title": "Morellino di Scansano DOCG",
+    "sub": "Podere 414 · 2023",
+    "slot": "Bar · 4D",
+    "type": "Red",
+    "price": "$560",
+    "window": "Est. peak ~2035 · Better to wait based on type and aging.",
+    "lookup": "Last lookup: Nov 9, 2026, 8:40 PM · Confirmed",
+    "pairing": "Pasta with meat ragù",
+    "note": "The winery’s name, Podere 414, honors the number given to the original farm during the Maremma’s historic land reform.",
+    "story": "Podere 414 makes this red in Tuscany’s Maremma from a Sangiovese-led blend with local grapes and a touch of Syrah. The 2023 vintage shows the typicity of Scansano after twelve months in large oak casks and tonneaux. A direct, honest expression of southern Tuscany, made to keep the fruit fresh."
+  },
+  "table": {
+    "quote": "A great chance to taste how Sangiovese outside Chianti shows a warmer, fruitier side.",
+    "rows": [
+      { "label": "Pair with", "value": "Pasta with meat ragù" },
+      { "label": "In the glass", "value": "Sangiovese, local grapes and a touch of Syrah" },
+      { "label": "Aging", "value": "12 months in large casks and tonneaux" }
+    ],
+    "questionSticker": "What would you pair it with?"
+  },
+  "poll": {
+    "question": "Open it tonight or cellar it until <em>2035</em>?",
+    "options": ["Tonight, with ragù", "Cellar it"]
+  },
+  "cta": {
+    "title": "Scan the label.<br><em>Ask for the story.</em>",
+    "subtitle": "Free. The story of every bottle, and where it sleeps.",
+    "thanks": "Grazie, Podere 414."
+  }
+}

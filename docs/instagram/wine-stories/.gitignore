@@ -1,0 +1,2 @@
+# Rendered by scripts/build-wine-story.mjs; rebuild with: node scripts/build-wine-story.mjs <wine>
+wines/*/out/

@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cavatale · Bottle Stories</title>
+<style>
+@font-face { font-family: "Literata"; src: url("__T__/fonts/literata.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Literata"; src: url("__T__/fonts/literata-italic.woff2") format("woff2"); font-weight: 400 800; font-style: italic; font-display: block; }
+@font-face { font-family: "Nunito"; src: url("__T__/fonts/nunito.woff2") format("woff2"); font-weight: 400 800; font-display: block; }
+
+:root {
+  --bg: #f4efe6;
+  --bg-deep: #e7e0d4;
+  --surface: #fffcfa;
+  --ink: #1c1416;
+  --ink-soft: #3d3034;
+  --line: rgba(28, 20, 22, 0.12);
+  --wine: #7a1929;
+  --wine-deep: #541220;
+  --oak: #8c6239;
+  --spark: #c4a574;
+  --young: #3a6a8c;
+  --ready: #2c5a45;
+  --peak: #7a1929;
+  --late: #8c6239;
+  --pad: 84px;
+  --H: 1920px;
+  --top: 236px;
+  --copy: 380px;
+  --foot: 268px;
+}
+body.feed { --H: 1440px; --top: 76px; --copy: 196px; --foot: 72px; }
+/* Reel hook: feed type at the same 0.88 scale and position as the framed feed slides that follow it. */
+body.reel { --H: 1920px; --pad: 158px; --top: 268px; --copy: 388px; }
+body.reel #f1 .brand, body.reel #f1 .copy { zoom: 0.88; }
+body.reel #f1 .tap { display: none; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: var(--H); overflow: hidden; background: var(--bg); }
+body { font-family: "Nunito", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+em { font-style: italic; color: var(--wine); }
+
+.frame { display: none; position: relative; width: 1080px; height: var(--H); overflow: hidden; background: var(--bg); }
+.frame.on { display: block; }
+.frame.dark { background: var(--wine); color: var(--bg); --line: rgba(244, 239, 230, 0.22); }
+.frame.dark em, .frame.dark .k, .frame.dark .mark, .frame.dark .chip b { color: var(--spark); }
+.only-story, .only-feed { display: none; }
+body.story .only-story, body.feed .only-feed { display: block; }
+
+/* Stories: Instagram covers ~0–220 (progress, avatar) and ~1680–1920 (reply bar). */
+.brand { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+.brand-left { display: flex; align-items: center; gap: 16px; }
+.brand img { height: 60px; width: auto; }
+.wordmark { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 40px; letter-spacing: -0.04em; color: var(--ink); line-height: 1; }
+.wordmark span { color: var(--wine); }
+.frame.dark .wordmark { color: var(--bg); }
+.frame.dark .wordmark span { color: var(--spark); }
+.series { font-size: 24px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--oak); }
+.frame.dark .series { color: var(--spark); }
+
+.copy { position: absolute; top: var(--copy); left: var(--pad); right: var(--pad); }
+.eyebrow { font-size: 26px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--oak); }
+.frame.dark .eyebrow { color: var(--spark); }
+.source { position: absolute; left: var(--pad); right: var(--pad); bottom: var(--foot); font-size: 22px; color: var(--ink-soft); opacity: 0.72; }
+/* Two-part frames: the headline sits at the top, the supporting block rests on the footer. Copy length varies per wine. */
+.copy.split { bottom: calc(var(--foot) + 76px); display: flex; flex-direction: column; }
+.copy.split > .push { margin-top: auto !important; }
+.copy.split > .push-before { margin-bottom: 40px; }
+.frame.dark .source { color: var(--bg); opacity: 0.6; }
+
+.phone { position: absolute; border-radius: 68px; background: #17100f; padding: 16px; box-shadow: 0 40px 90px rgba(28, 20, 22, 0.28), 0 8px 24px rgba(28, 20, 22, 0.18); }
+.phone .screen { position: relative; border-radius: 54px; overflow: hidden; background: #ebe6dd; width: 100%; height: 100%; }
+
+/* Sticker guides: only in "-guide" renders. */
+.zone { position: absolute; display: none; border: 4px dashed #1f7aec; border-radius: 28px; background: rgba(31, 122, 236, 0.12); color: #0b4fae; font: 800 26px/1.2 "Nunito", sans-serif; align-items: center; justify-content: center; text-align: center; padding: 10px 18px; z-index: 20; }
+body.story.guide .zone { display: flex; }
+
+/* ---------- Cavatale app replica (built at a 390px phone width, then scaled) ---------- */
+.app { position: absolute; left: 0; top: 0; width: 390px; transform-origin: top left; background: #ebe6dd; font-family: "Nunito", sans-serif; color: var(--ink); overflow: hidden; }
+.app-card { position: absolute; left: 10px; right: 10px; top: 14px; bottom: 74px; background: var(--surface); border-radius: 18px; overflow: hidden; }
+.app-head { position: relative; z-index: 2; background: var(--surface); padding: 18px 18px 14px; font-size: 17px; border-bottom: 1px solid var(--line); }
+.app-body { padding: 0 16px 40px; }
+.app-rule { height: 4px; background: #7a3a46; border-radius: 2px; margin-top: 4px; }
+.app-meta { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
+.flag { width: 50px; height: 33px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
+.app-title { font-family: "Literata", Georgia, serif; font-weight: 700; font-size: 29px; line-height: 1.15; letter-spacing: -0.01em; margin-top: 4px; }
+.app-sub { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+.app-slot { font-size: 17px; font-weight: 800; color: var(--wine-deep); margin-top: 6px; }
+.app-btn { display: flex; align-items: center; justify-content: center; height: 50px; border-radius: 12px; background: var(--wine); color: #fff; font-weight: 800; font-size: 17px; margin-top: 16px; }
+.app-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.app-ghost { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; border: 1px solid var(--line); font-size: 16px; background: #fff; }
+.app-score { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 14px; }
+.app-score .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wine-deep); }
+.app-score b { font-family: "Literata", Georgia, serif; font-size: 26px; font-weight: 700; }
+.app-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 6px; border: 1px solid rgba(58,106,140,0.35); background: #e6edf2; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.app-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.app-small { font-size: 13px; line-height: 1.45; color: var(--ink-soft); margin-top: 6px; }
+.app-label { font-size: 14px; color: var(--wine); margin-top: 22px; }
+.app-mesa { margin-top: 16px; padding: 16px; border-radius: 16px; background: #f8eeee; border: 1px solid #ecd9d9; }
+.app-mesa .lbl { font-size: 13px; color: var(--wine); }
+.app-mesa .hook { font-family: "Literata", Georgia, serif; font-weight: 700; font-size: 23px; line-height: 1.25; margin-top: 8px; }
+.app-mesa p { font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); margin-top: 10px; }
+.app-story { font-size: 16px; line-height: 1.62; margin-top: 8px; }
+.app-quiet { font-size: 16px; color: var(--ink-soft); margin-top: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.app-more { display: flex; justify-content: space-between; font-size: 16px; margin-top: 18px; }
+.app-nav { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: #fff; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; text-align: center; font-weight: 800; font-size: 16px; }
+.app-nav b { justify-self: center; background: var(--wine); color: #fff; border-radius: 12px; padding: 12px 24px; }
+.map-head { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 16px 10px; }
+.map-head .u { font-family: "Literata", Georgia, serif; font-size: 26px; font-weight: 600; }
+.map-head .f { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.map-grid { display: grid; grid-template-columns: 16px repeat(5, 1fr); gap: 5px; padding: 0 12px; }
+.map-grid .ax { font-size: 11px; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; }
+.slot { height: 74px; border-radius: 7px; border: 1px solid rgba(122,25,41,0.18); border-left: 3px solid rgba(122,25,41,0.55); background: #f6eeee; padding: 5px 5px 0; font-size: 9.5px; line-height: 1.15; overflow: hidden; }
+.slot .fl { width: 14px; height: 9px; border-radius: 1.5px; margin-bottom: 3px; }
+.slot .nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot .sc { color: var(--ink-soft); }
+.slot.empty { background: transparent; border: 1px dashed rgba(28,20,22,0.18); display: flex; align-items: center; justify-content: center; color: var(--ink-soft); font-size: 16px; padding: 0; }
+.slot.me { background: var(--wine); border-color: var(--wine); color: #fff; box-shadow: 0 0 0 3px rgba(196,165,116,0.9), 0 8px 18px rgba(122,25,41,0.35); position: relative; z-index: 2; }
+.slot.me .sc { color: rgba(255,255,255,0.85); }
+.map-callout { margin: 16px 16px 0; padding: 12px 14px; border-radius: 12px; background: #f8eeee; border: 1px solid #ecd9d9; font-size: 14px; color: var(--ink-soft); }
+.map-callout b { display: block; font-family: "Literata", Georgia, serif; font-size: 19px; color: var(--ink); margin-bottom: 2px; }
+
+/* ---------- 1 · Hook ---------- */
+#f1 .photo { position: absolute; inset: 0; background-repeat: no-repeat; }
+#f1 .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(244,239,230,1) 0%, rgba(244,239,230,0.97) 30%, rgba(244,239,230,0.75) 40%, rgba(244,239,230,0) 52%), linear-gradient(0deg, rgba(28,20,22,0.5) 0%, rgba(28,20,22,0) 18%); }
+body.feed #f1 .veil { background: linear-gradient(180deg, rgba(244,239,230,1) 0%, rgba(244,239,230,0.96) 28%, rgba(244,239,230,0.7) 38%, rgba(244,239,230,0) 50%), linear-gradient(0deg, rgba(28,20,22,0.45) 0%, rgba(28,20,22,0) 16%); }
+#f1 h1 { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 96px; line-height: 1.04; letter-spacing: -0.025em; margin-top: 26px; }
+body.feed #f1 h1 { font-size: 84px; margin-top: 20px; }
+#f1 h1 em { font-weight: 700; }
+#f1 .sub { margin-top: 26px; font-size: 32px; font-weight: 600; color: var(--ink-soft); }
+body.feed #f1 .sub { margin-top: 18px; font-size: 30px; }
+#f1 .tap { position: absolute; left: 50%; bottom: 290px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 22px 38px; border-radius: 999px; background: rgba(244, 239, 230, 0.94); color: var(--wine); font-size: 30px; font-weight: 800; white-space: nowrap; box-shadow: 0 10px 30px rgba(28,20,22,0.2); }
+body.feed #f1 .tap { bottom: 64px; }
+
+/* ---------- 2 · The number ---------- */
+#f2 .big { font-family: "Literata", Georgia, serif; font-weight: 700; font-size: 400px; line-height: 0.9; letter-spacing: -0.05em; color: var(--wine); margin: 30px 0 0 -14px; }
+body.feed #f2 .big { font-size: 300px; margin-top: 20px; }
+#f2 .lead { font-family: "Literata", Georgia, serif; font-size: 54px; line-height: 1.24; letter-spacing: -0.01em; margin-top: 56px; }
+body.feed #f2 .lead { font-size: 48px; margin-top: 36px; }
+#f2 .body { font-size: 36px; line-height: 1.45; color: var(--ink-soft); margin-top: 36px; }
+body.feed #f2 .body { font-size: 33px; margin-top: 26px; }
+#f2 .body b { color: var(--wine); font-weight: 800; }
+.facts { display: grid; grid-template-columns: 0.8fr 1.4fr 1.1fr; gap: 24px; margin-top: 52px; padding-top: 34px; border-top: 1.5px solid var(--line); }
+body.feed .facts { margin-top: 38px; padding-top: 26px; }
+.facts .k { font-size: 22px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--oak); }
+.facts .v { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 36px; line-height: 1.15; margin-top: 10px; }
+
+/* ---------- 3 · The person ---------- */
+#f3 .mark { font-family: "Literata", Georgia, serif; font-size: 240px; line-height: 0.6; color: var(--spark); margin-top: 84px; height: 100px; }
+body.feed #f3 .mark { font-size: 190px; margin-top: 52px; height: 76px; }
+#f3 blockquote { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 100px; line-height: 1.04; letter-spacing: -0.025em; }
+body.feed #f3 blockquote { font-size: 82px; }
+#f3 .who { margin-top: 36px; font-size: 30px; font-weight: 800; color: var(--spark); }
+#f3 .who span { font-weight: 600; opacity: 0.85; }
+#f3 .rule { height: 1.5px; background: var(--line); margin: 52px 0 44px; }
+body.feed #f3 .rule { margin: 36px 0 30px; }
+#f3 .body { font-size: 36px; line-height: 1.45; opacity: 0.92; }
+body.feed #f3 .body { font-size: 32px; }
+#f3 .kicker { font-family: "Literata", Georgia, serif; font-style: italic; font-size: 38px; line-height: 1.3; color: var(--spark); margin-top: 40px; }
+body.feed #f3 .kicker { font-size: 33px; margin-top: 28px; }
+
+/* ---------- 4 · Verdict: the score and how it is built ---------- */
+#f4 .scoreRow { display: flex; align-items: flex-end; gap: 34px; margin-top: 22px; }
+#f4 .score { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 230px; line-height: 0.86; letter-spacing: -0.05em; }
+body.feed #f4 .score { font-size: 170px; }
+#f4 .scoreMeta { padding-bottom: 12px; }
+#f4 .outOf { font-family: "Literata", Georgia, serif; font-size: 50px; color: var(--oak); }
+body.feed #f4 .outOf { font-size: 42px; }
+#f4 .scoreLabel { font-size: 30px; font-weight: 800; color: var(--wine); margin-top: 6px; }
+#f4 .rubric { font-size: 23px; color: var(--ink-soft); margin-top: 6px; }
+#f4 .composeLabel { font-size: 22px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--oak); margin-top: 52px; }
+body.feed #f4 .composeLabel { margin-top: 34px; }
+#f4 .strip { display: flex; gap: 4px; height: 26px; margin-top: 16px; border-radius: 8px; overflow: hidden; }
+#f4 .legend { display: flex; flex-wrap: wrap; gap: 8px 30px; margin-top: 16px; font-size: 25px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#f4 .legend span::before, #f4 .axis .name::before { content: ""; display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--c); margin-right: 10px; vertical-align: 1px; }
+#f4 .axes { margin-top: 40px; border-top: 1.5px solid var(--line); }
+body.feed #f4 .axes { margin-top: 26px; }
+#f4 .axis { display: grid; grid-template-columns: 1fr 150px 190px; align-items: center; gap: 16px; padding: 22px 0; border-bottom: 1.5px solid var(--line); }
+body.feed #f4 .axis { padding: 14px 0; }
+#f4 .axis .name { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 40px; }
+body.feed #f4 .axis .name { font-size: 34px; }
+#f4 .axis .hint { font-size: 22px; color: var(--ink-soft); margin-top: 4px; }
+body.feed #f4 .axis .hint { font-size: 20px; }
+#f4 .axis .s { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 46px; text-align: right; }
+body.feed #f4 .axis .s { font-size: 38px; }
+#f4 .axis .s small { font-size: 24px; color: var(--oak); font-weight: 400; }
+#f4 .axis .w { text-align: right; font-size: 24px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#f4 .axis .w b { display: block; font-size: 34px; color: var(--wine); font-weight: 800; }
+body.feed #f4 .axis .w b { font-size: 30px; }
+#f4 .sum { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; margin-top: 22px; font-size: 30px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+body.feed #f4 .sum { margin-top: 14px; font-size: 27px; }
+#f4 .sum b { font-family: "Literata", Georgia, serif; font-size: 50px; color: var(--ink); }
+body.feed #f4 .sum b { font-size: 42px; }
+#f4 .status { display: flex; align-items: center; gap: 22px; margin-top: 40px; font-size: 27px; font-weight: 700; color: var(--ink-soft); }
+body.feed #f4 .status { margin-top: 22px; font-size: 25px; }
+#f4 .pill { display: inline-flex; align-items: center; gap: 12px; padding: 8px 20px; border-radius: 10px; border: 2px solid currentColor; font-size: 23px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+#f4 .pill::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+
+/* ---------- 5 · For the table ---------- */
+#f5 .mark { font-family: "Literata", Georgia, serif; font-size: 220px; line-height: 0.6; color: var(--spark); margin-top: 70px; height: 96px; }
+body.feed #f5 .mark { margin-top: 48px; height: 80px; font-size: 180px; }
+#f5 blockquote { font-family: "Literata", Georgia, serif; font-weight: 500; font-size: 66px; line-height: 1.2; letter-spacing: -0.015em; margin-top: 10px; }
+body.feed #f5 blockquote { font-size: 74px; line-height: 1.14; }
+#f5 .rows { margin-top: 64px; border-top: 1.5px solid var(--line); }
+body.feed #f5 .rows { margin-top: 44px; }
+#f5 .row { display: grid; grid-template-columns: 250px 1fr; gap: 24px; padding: 28px 0; border-bottom: 1.5px solid var(--line); align-items: baseline; }
+body.feed #f5 .row { padding: 22px 0; }
+#f5 .row .k { font-size: 22px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--spark); }
+#f5 .row .v { font-size: 36px; font-weight: 600; line-height: 1.3; }
+#f5 .source { font-family: "Literata", Georgia, serif; font-style: italic; font-size: 28px; color: var(--spark); opacity: 0.9; }
+
+/* ---------- 6 · Your call ---------- */
+#f6 .arch { position: absolute; top: 340px; left: 50%; transform: translateX(-50%); width: 600px; height: 750px; border-radius: 300px 300px 36px 36px; overflow: hidden; box-shadow: 0 30px 70px rgba(28,20,22,0.28); }
+body.feed #f6 .arch { top: 250px; width: 460px; height: 575px; border-radius: 230px 230px 30px 30px; }
+#f6 .arch img { position: absolute; display: block; }
+#f6 .ask { position: absolute; top: 1150px; left: var(--pad); right: var(--pad); text-align: center; }
+body.feed #f6 .ask { top: 882px; }
+#f6 h2 { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 70px; line-height: 1.1; letter-spacing: -0.02em; margin-top: 22px; }
+body.feed #f6 h2 { font-size: 64px; margin-top: 16px; }
+#f6 .chips { display: flex; justify-content: center; gap: 20px; margin-top: 44px; }
+#f6 .chip { padding: 20px 30px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-size: 30px; font-weight: 800; }
+#f6 .chip b { color: var(--wine); margin-right: 10px; }
+#f6 .hint { margin-top: 28px; font-size: 28px; opacity: 0.75; }
+
+/* ---------- 7 · CTA ---------- */
+#f7 h2 { font-family: "Literata", Georgia, serif; font-weight: 600; font-size: 92px; line-height: 1.05; letter-spacing: -0.025em; margin-top: 22px; }
+body.feed #f7 h2 { font-size: 84px; }
+#f7 .sub { font-size: 34px; font-weight: 600; opacity: 0.85; margin-top: 26px; }
+body.feed #f7 .sub { margin-top: 18px; }
+#f7 .phone { width: 312px; height: 676px; top: 770px; padding: 12px; border-radius: 52px; box-shadow: 0 40px 80px rgba(0,0,0,0.35); }
+body.feed #f7 .phone { width: 270px; height: 585px; top: 560px; }
+#f7 .phone .screen { border-radius: 42px; }
+#f7 .phone.a { left: 150px; transform: rotate(-6deg); }
+#f7 .phone.b { right: 150px; transform: rotate(5deg) translateY(40px); }
+body.feed #f7 .phone.a { left: 190px; }
+body.feed #f7 .phone.b { right: 190px; }
+#f7 .thanks { position: absolute; left: var(--pad); right: var(--pad); bottom: 262px; text-align: center; font-family: "Literata", Georgia, serif; font-style: italic; font-size: 30px; color: var(--spark); }
+body.feed #f7 .thanks { bottom: 150px; }
+#f7 .save { position: absolute; left: var(--pad); right: var(--pad); bottom: 70px; display: flex; justify-content: space-between; align-items: center; font-size: 28px; font-weight: 700; }
+#f7 .save b { color: var(--spark); font-weight: 800; letter-spacing: 0.02em; }
+
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const W = /*__DATA__*/null;
+
+const LABELS = {
+  en: {
+    series: "Bottle Stories · No.",
+    says: "What Cavatale says",
+    outOf: "out of 5",
+    score: "Cavatale score",
+    rubric: "Market consensus + craft, place, people, and table.",
+    rubricNoMarket: "Built from craft, place, people, and table.",
+    compose: "How the total is built",
+    axisNames: { market: "Market", taste: "Craft", originality: "Place", story: "People", table: "Table" },
+    axisHints: {
+      market: "Public consensus from Vivino and Wine-Searcher",
+      taste: "Reputation of the line and aging signal",
+      originality: "How specific the place is, and its character",
+      story: "Named people and a real human link",
+      table: "How tellable it is at dinner, with real facts",
+    },
+    moment: "Moment",
+    price: "Ref. price",
+    window: "Window",
+    peak: "Peak",
+    table: "For the table",
+    told: "As told by Cavatale.",
+    yourCall: "Your call",
+    comments: "Answer in the comments",
+    swipe: "Swipe",
+    save: "Save it for your next bottle",
+    mention: "Mention",
+    location: "Location",
+    question: "Question",
+    poll: "Poll",
+    link: "Link",
+    app: {
+      back: "Back to list", opened: "I opened it", remove: "Remove", move: "Move",
+      story: "Story", forTable: "For the table", pairing: "Suggested pairing",
+      share: "Send on WhatsApp", another: "Ask for another version", more: "More about this bottle",
+      nav: ["Bottles", "Scan", "Map"],
+      mapTag: "Cellar map",
+    },
+  },
+  es: {
+    series: "Historias de botella · Nº",
+    says: "Lo que dice Cavatale",
+    outOf: "de 5",
+    score: "Calificación Cavatale",
+    rubric: "Consenso de mercado + oficio, lugar, gente y mesa.",
+    rubricNoMarket: "Se arma con oficio, lugar, gente y mesa.",
+    compose: "Cómo se arma el total",
+    axisNames: { market: "Mercado", taste: "Oficio", originality: "Lugar", story: "Gente", table: "Mesa" },
+    axisHints: {
+      market: "Consenso público de Vivino y Wine-Searcher",
+      taste: "Reputación de la línea y señal de crianza",
+      originality: "Qué tan específico es el lugar y su carácter",
+      story: "Personas con nombre y un vínculo humano real",
+      table: "Qué tan contable es en la mesa, con hechos reales",
+    },
+    moment: "Momento",
+    price: "Precio ref.",
+    window: "Ventana",
+    peak: "Pico",
+    table: "Para la mesa",
+    told: "Así lo cuenta Cavatale.",
+    yourCall: "Tu turno",
+    comments: "Responde en los comentarios",
+    swipe: "Desliza",
+    save: "Guárdalo para tu próxima botella",
+    mention: "Mención",
+    location: "Ubicación",
+    question: "Pregunta",
+    poll: "Encuesta",
+    link: "Enlace",
+    app: {
+      back: "Volver a la lista", opened: "La abrí", remove: "Quitar", move: "Mover",
+      story: "Historia", forTable: "Para la mesa", pairing: "Maridaje sugerido",
+      share: "Enviar por WhatsApp", another: "Pedir otra versión", more: "Ver más de esta botella",
+      nav: ["Botellas", "Escanear", "Mapa"],
+      mapTag: "Mapa de cava",
+    },
+  },
+};
+const L = { ...LABELS[W.lang || "en"], ...(W.labels || {}) };
+const A = L.app;
+document.documentElement.lang = W.lang || "en";
+
+const [fmt, n, mode] = (location.hash.slice(1) || "story-1").split("-");
+// "reel" renders the full-bleed hook for the Reel; the build script frames the other feed slides around it.
+const REEL = fmt === "reel";
+const FEED = fmt === "feed" || REEL;
+document.body.classList.add(FEED ? "feed" : "story");
+if (REEL) document.body.classList.add("reel");
+if (mode === "guide") document.body.classList.add("guide");
+
+const FLAGS = {
+  it: ["v", "#009246", "#fff", "#ce2b37"],
+  fr: ["v", "#0055a4", "#fff", "#ef4135"],
+  mx: ["v", "#006847", "#fff", "#ce1126"],
+  be: ["v", "#000", "#fdda24", "#ef3340"],
+  de: ["h", "#000", "#dd0000", "#ffce00"],
+  at: ["h", "#ed2939", "#fff", "#ed2939"],
+  ar: ["h", "#74acdf", "#fff", "#74acdf"],
+  es: ["h", "#aa151b", "#f1bf00", "#f1bf00", "#aa151b"],
+  hu: ["h", "#ce2939", "#fff", "#477050"],
+};
+// Center emblems keep look-alike flags apart (Mexico vs Italy) at thumbnail size.
+const EMBLEM = { mx: "#8c5a2b", ar: "#f6b40e" };
+function flag(code) {
+  const f = FLAGS[code];
+  if (!f) return "";
+  const [dir, ...cols] = f;
+  const stops = cols.map((c, i) => `${c} ${(i / cols.length) * 100}% ${((i + 1) / cols.length) * 100}%`).join(",");
+  const emblem = EMBLEM[code] ? `radial-gradient(circle at 50% 50%, ${EMBLEM[code]} 0 22%, transparent 24%),` : "";
+  return `<div class="flag" style="background:${emblem}linear-gradient(${dir === "v" ? "90deg" : "180deg"},${stops})"></div>`;
+}
+
+// The app screen, rebuilt from the wine data so it is always sharp and in the post's language.
+function appScreen(kind, screenW, screenH) {
+  const s = screenW / 390;
+  const P = W.app;
+  return `<div class="app" data-kind="${kind}" style="transform:scale(${s});height:${screenH / s}px">
+    <div class="app-card">
+      <div class="app-head">← ${A.back}</div>
+      <div class="app-body">
+        <div class="app-rule"></div>
+        <div class="app-meta"><span>${P.typeRegion}</span>${flag(P.flag)}</div>
+        <div class="app-title">${P.title}</div>
+        <div class="app-sub">${P.sub}</div>
+        ${P.slot ? `<div class="app-slot">${P.slot}</div>` : ""}
+        <div class="app-btn">${A.opened}</div>
+        <div class="app-row2"><div class="app-ghost">${A.remove}</div><div class="app-ghost">${A.move}</div></div>
+        <div class="app-score"><span class="dot"></span>${P.type} <b>${W.verdict.score.toFixed(1)}</b> ${P.price} <span class="app-pill" style="color:var(--${W.verdict.statusKey})">${W.verdict.status}</span></div>
+        <div class="app-small">${P.window}</div>
+        <div class="app-label">${A.story}</div>
+        <div class="app-small" style="margin-top:2px">${P.lookup}</div>
+        <div class="app-mesa" data-anchor="mesa">
+          <div class="lbl">${A.forTable}</div>
+          <div class="hook">${W.table.quote}</div>
+          <p>${A.pairing}: <span style="color:var(--ink)">${P.pairing}</span></p>
+          <p>${P.note}</p>
+          <div class="app-btn">${A.share}</div>
+        </div>
+        <div class="app-small" data-anchor="story" style="margin-top:22px">${A.story}</div>
+        <div class="app-story">${P.story}</div>
+        <div class="app-quiet">${A.another}</div>
+        <div class="app-more"><span>${A.more}</span><span>+</span></div>
+      </div>
+    </div>
+    <div class="app-nav"><span>${A.nav[0]}</span><b>${A.nav[1]}</b><span>${A.nav[2]}</span></div>
+  </div>`;
+}
+
+// Cellar map with this bottle's slot lit. Neighbors are generic filler, not real inventory.
+const FILLER = [
+  ["es", "Rioja", 3.9], ["mx", "Guadalupe", 4.1], ["ar", "Malbec", 3.8], null, ["fr", "Côtes du Rhône", 3.7],
+  ["it", "Chianti", 3.9], ["es", "Ribera", 4.2], null, ["mx", "Parras", 3.6], ["it", "Barolo", 4.3],
+  ["fr", "Bordeaux", 4.0], ["ar", "Mendoza", 3.9], ["es", "Priorat", 4.2], ["it", "Montepulciano", 3.7], null,
+  ["mx", "Ensenada", 3.8], ["es", "Albariño", 4.0], ["fr", "Beaujolais", 3.6], ["it", "Primitivo", 3.8], ["ar", "Bonarda", 3.7],
+  ["it", "Nero d’Avola", 3.8], null, ["mx", "Querétaro", 4.0], ["es", "Garnacha", 3.9], ["fr", "Chinon", 3.8],
+  ["es", "Toro", 4.1], ["it", "Valpolicella", 3.9], ["fr", "Chablis", 4.0], null, ["ar", "Torrontés", 3.6],
+];
+function appMap(screenW, screenH) {
+  const s = screenW / 390;
+  const [unit, code] = W.app.slot.split("·").map((x) => x.trim());
+  const col = parseInt(code, 10);
+  const row = code.replace(/\d+/g, "").toUpperCase();
+  const firstCol = Math.max(1, Math.min(col - 2, col));
+  const cols = [0, 1, 2, 3, 4].map((i) => firstCol + i);
+  const rows = ["A", "B", "C", "D", "E", "F"];
+  let k = 0;
+  const cells = rows.map((r) => [
+    `<div class="ax">${r}</div>`,
+    ...cols.map((cc) => {
+      if (r === row && cc === col) {
+        return `<div class="slot me">${flag(W.app.flag).replace('class="flag"', 'class="fl"')}<div class="nm">${W.wine.name}</div><div class="sc">${W.verdict.score.toFixed(1)}</div></div>`;
+      }
+      const f = FILLER[k++ % FILLER.length];
+      return f
+        ? `<div class="slot">${flag(f[0]).replace('class="flag"', 'class="fl"')}<div class="nm">${f[1]}</div><div class="sc">${f[2].toFixed(1)}</div></div>`
+        : `<div class="slot empty">+</div>`;
+    }),
+  ].join("")).join("");
+  return `<div class="app" style="transform:scale(${s});height:${screenH / s}px">
+    <div class="app-card">
+      <div class="map-head"><span class="u">${unit}</span><span class="f">${L.app.mapTag}</span></div>
+      <div class="map-grid"><div></div>${cols.map((cc) => `<div class="ax">${cc}</div>`).join("")}${cells}</div>
+      <div class="map-callout"><b>${W.app.slot}</b>${W.app.title} · ${W.wine.vintage}</div>
+    </div>
+    <div class="app-nav"><span>${A.nav[0]}</span><span>${A.nav[1]}</span><b>${A.nav[2]}</b></div>
+  </div>`;
+}
+
+const brand = (dark) => `
+  <div class="brand">
+    <div class="brand-left">
+      <img src="__T__/${dark ? "mark-cream.png" : "mark.png"}" alt="">
+      <div class="wordmark">Cava<span>tale</span></div>
+    </div>
+    <div class="series">${L.series} ${W.number}</div>
+  </div>`;
+
+const zone = (style, label) => `<div class="zone" style="${style}">${label}</div>`;
+const phone = (kind, w, h, cls = "") => `<div class="phone ${cls}"><div class="screen">${kind === "map" ? appMap(w, h) : appScreen(kind, w, h)}</div></div>`;
+const facts = (list, cls = "") => `<div class="facts ${cls}">${list.map((f) => `<div><div class="k">${f.label}</div><div class="v">${f.value}</div></div>`).join("")}</div>`;
+
+// Same weights and colors as src/lib/cavatale-rating.ts and CavataleRatingCard.tsx.
+const WEIGHTS = W.verdict.axes.market != null
+  ? { market: 0.5, taste: 0.22, originality: 0.12, story: 0.09, table: 0.07 }
+  : { taste: 0.4, originality: 0.2, story: 0.2, table: 0.2 };
+const AXIS_COLOR = { market: "#1c1416", taste: "#541220", originality: "#7a1929", story: "#a85a68", table: "#c09e9e" };
+const AXES = Object.entries(WEIGHTS).map(([key, weight]) => {
+  const score = W.verdict.axes[key];
+  return { key, weight, score, label: L.axisNames[key], hint: L.axisHints[key], color: AXIS_COLOR[key], contribution: Math.round(score * weight * 10) / 10 };
+});
+const SUM = AXES.reduce((t, a) => t + a.contribution, 0);
+AXES.forEach((a) => (a.share = a.contribution / SUM));
+const TOTAL = Math.round(SUM * 10) / 10;
+
+const ph = W.photo;
+const c = ph.archCrop;
+const archW = FEED ? 460 : 600;
+const archScale = archW / c.w;
+const f7Phone = FEED ? [246, 561] : [288, 652];
+
+const frames = [
+  // 1 · Hook: the bottle, and the question only the story answers.
+  `<section class="frame" id="f1">
+    <div class="photo" style="background-image:url('${ph.file}');background-size:${FEED && !REEL ? ph.feedSize : "cover"};background-position:${FEED && !REEL ? ph.feedPosition : ph.hookPosition}"></div>
+    <div class="veil"></div>
+    ${brand(false)}
+    <div class="copy">
+      <div class="eyebrow">${W.wine.winery} · ${W.wine.vintage}</div>
+      <h1>${W.hook.title}</h1>
+      <div class="sub">${W.hook.subtitle}</div>
+    </div>
+    ${zone("left:84px;top:740px;width:420px;height:90px", `${L.mention} ${W.handles.winery}`)}
+    <div class="tap">${FEED ? L.swipe : W.hook.tap} <span style="font-size:34px">→</span></div>
+  </section>`,
+
+  // 2 · The number: the answer to the hook, ending on a cliffhanger.
+  `<section class="frame" id="f2">
+    ${brand(false)}
+    <div class="copy${FEED ? " split" : ""}">
+      <div class="eyebrow">${W.story.eyebrow}</div>
+      <div class="big">${W.story.big}</div>
+      <p class="lead">${W.story.lead}</p>
+      <p class="body push-before">${W.story.body}</p>
+      ${facts(W.story.facts, "push")}
+    </div>
+    ${zone("left:84px;bottom:320px;width:520px;height:90px", `${L.location} · ${W.handles.location}`)}
+    <div class="source">${W.story.source}</div>
+  </section>`,
+
+  // 3 · The person: the emotional peak, the frame a winery reshares.
+  `<section class="frame dark" id="f3">
+    ${brand(true)}
+    <div class="copy split">
+      <div class="eyebrow">${W.person.eyebrow}</div>
+      <div class="mark">“</div>
+      <blockquote>${W.person.quote}</blockquote>
+      <div class="who push-before">${W.person.name} <span>${W.person.role}</span></div>
+      <div class="rule push"></div>
+      <p class="body">${W.person.body}</p>
+      <p class="kicker">${W.person.kicker}</p>
+    </div>
+    <div class="source">${W.person.source}</div>
+  </section>`,
+
+  // 4 · What Cavatale returns: the score, how each axis adds up to it, and when to open.
+  `<section class="frame" id="f4">
+    ${brand(false)}
+    <div class="copy">
+      <div class="eyebrow">${L.says}</div>
+      <div class="scoreRow">
+        <div class="score">${W.verdict.score.toFixed(1)}</div>
+        <div class="scoreMeta">
+          <div class="outOf">${L.outOf}</div>
+          <div class="scoreLabel">${L.score}</div>
+          <div class="rubric">${W.verdict.axes.market != null ? L.rubric : L.rubricNoMarket}</div>
+        </div>
+      </div>
+      <div class="composeLabel">${L.compose}</div>
+      <div class="strip">${AXES.map((a) => `<i style="flex:${a.share};background:${a.color}"></i>`).join("")}</div>
+      <div class="legend">${AXES.map((a) => `<span style="--c:${a.color}">${a.label} ${Math.round(a.share * 100)}%</span>`).join("")}</div>
+      <div class="axes">${AXES.map((a) => `
+        <div class="axis">
+          <div><div class="name" style="--c:${a.color}">${a.label}</div><div class="hint">${a.hint}</div></div>
+          <div class="s">${a.score.toFixed(1)}<small> /5</small></div>
+          <div class="w">× ${Math.round(a.weight * 100)}%<b>+${a.contribution.toFixed(1)}</b></div>
+        </div>`).join("")}
+      </div>
+      <div class="sum">${AXES.map((a) => a.contribution.toFixed(1)).join(" + ")} = <b>${TOTAL.toFixed(1)}</b></div>
+      <div class="status"><span class="pill" style="color:var(--${W.verdict.statusKey})">${W.verdict.status}</span><span>${[`${L.peak} ${W.verdict.peak}`, W.verdict.window, W.verdict.price].filter((x) => x && !x.endsWith(" ")).join(" · ")}</span></div>
+    </div>
+  </section>`,
+
+  // 5 · For the table: the line you say out loud, plus pairing.
+  `<section class="frame dark" id="f5">
+    ${brand(true)}
+    <div class="copy${FEED ? " split" : ""}">
+      <div class="eyebrow">${L.table}</div>
+      <div class="mark">“</div>
+      <blockquote class="push-before">${W.table.quote}</blockquote>
+      <div class="rows push">${W.table.rows.map((r) => `<div class="row"><div class="k">${r.label}</div><div class="v">${r.value}</div></div>`).join("")}</div>
+    </div>
+    ${zone("right:84px;bottom:330px;width:440px;height:150px", `${L.question} · ${W.table.questionSticker}`)}
+    <div class="source">${L.told}</div>
+  </section>`,
+
+  // 6 · Your call: one decision. Poll sticker in Stories, comment prompt in the feed.
+  `<section class="frame" id="f6">
+    ${brand(false)}
+    <div class="arch"><img src="${ph.file}" style="width:${1200 * archScale}px;left:${-c.x * archScale}px;top:${-c.y * archScale}px" alt=""></div>
+    <div class="ask">
+      <div class="eyebrow">${L.yourCall}</div>
+      <h2>${W.poll.question}</h2>
+      <div class="only-feed">
+        <div class="chips">${W.poll.options.map((o, i) => `<div class="chip"><b>${i + 1}</b>${o}</div>`).join("")}</div>
+        <div class="hint">${L.comments}</div>
+      </div>
+    </div>
+    ${zone("left:50%;transform:translateX(-50%);top:1440px;width:640px;height:190px", `${L.poll} · ${W.poll.options.join(" / ")}`)}
+  </section>`,
+
+  // 7 · CTA: the app, the link, and the thank-you to the winery.
+  `<section class="frame dark" id="f7">
+    ${brand(true)}
+    <div class="copy">
+      <div class="eyebrow">Cavatale</div>
+      <h2>${W.cta.title}</h2>
+      <div class="sub">${W.cta.subtitle}</div>
+    </div>
+    ${phone("mesa", ...f7Phone, "a")}
+    ${W.app.slot ? phone("map", ...f7Phone, "b") : phone("story", ...f7Phone, "b")}
+    ${zone("left:84px;bottom:322px;width:440px;height:88px", `${L.link} · cavatale.com`)}
+    ${zone("right:84px;bottom:322px;width:440px;height:88px", `${L.mention} ${W.handles.winery}`)}
+    <div class="thanks">${W.cta.thanks}</div>
+    <div class="save only-feed" style="display:${FEED ? "flex" : "none"}"><span>${L.save}</span><b>cavatale.com</b></div>
+  </section>`,
+];
+
+document.getElementById("root").innerHTML = frames.join("");
+document.getElementById("f" + n).classList.add("on");
+
+for (const app of document.querySelectorAll(".app")) {
+  const kind = app.dataset.kind;
+  if (kind === "ficha") continue;
+  const body = app.querySelector(".app-body");
+  const anchor = app.querySelector(`[data-anchor="${kind}"]`);
+  const lift = anchor.offsetTop - body.offsetTop - (kind === "story" ? 150 : 14);
+  body.style.transform = `translateY(${-lift}px)`;
+  if (kind === "mesa") {
+    for (let el = anchor.previousElementSibling; el; el = el.previousElementSibling) el.style.visibility = "hidden";
+  }
+}
+</script>
+</body>
+</html>

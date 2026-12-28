@@ -254,8 +254,10 @@ function citeHasHumanLink(cite: string): boolean {
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{M}/gu, "");
-  return /padre|madre|hijo|hija|familia|fund|herencia|generacion|esposa|esposo|nieto|abuelo|duo|pareja|sucesor|founder|family|son|daughter|heir/.test(
-    c
+  return (
+    /padre|madre|hijo|hija|familia|fund|herencia|generacion|esposa|esposo|nieto|abuelo|duo|pareja|sucesor|founder|family|daughter|heir/.test(
+      c
+    ) || /\bson\s+of\b|\b(?:his|her|their|the)\s+son\b/.test(c)
   );
 }
 
@@ -265,7 +267,7 @@ function citeHasPlaceSpecifics(cite: string): boolean {
     .normalize("NFD")
     .replace(/\p{M}/gu, "");
   if (
-    /vineyard|vineedo|vina|parcela|pago|finca|pueblo|aldea|single\s*vineyard|lieu-?dit|cru|terroir\s+de/.test(
+    /vineyard|vinedo|vina|parcela|pago|finca|pueblo|aldea|single\s*vineyard|lieu-?dit|cru|terroir\s+de/.test(
       c
     )
   ) {
@@ -349,7 +351,11 @@ export function sanitizeCavataleEvidence(
   }
 
   if (tellability === "magnetic" && !citeHasSubstance(cites.tellCite, 28)) {
-    tellability = citeHasSubstance(cites.tellCite, 16) ? "strong" : "mild";
+    tellability = citeHasSubstance(cites.tellCite, 16)
+      ? "strong"
+      : citeHasSubstance(cites.tellCite, 8)
+        ? "mild"
+        : "none";
   }
   if (tellability === "strong" && !citeHasSubstance(cites.tellCite, 16)) {
     tellability = citeHasSubstance(cites.tellCite, 8) ? "mild" : "none";
@@ -492,7 +498,7 @@ export function inferAgingTierFromFicha(
     return "reservaPlus";
   }
   if (
-    /reserva|crianza|barrica|roble|oak|elevage|eleve|aged|anada|años?|meses|months|years/.test(
+    /reserva|crianza|barrica|roble|oak|elevage|eleve|aged|anada|\banos?\b|meses|months|years/.test(
       a
     )
   ) {

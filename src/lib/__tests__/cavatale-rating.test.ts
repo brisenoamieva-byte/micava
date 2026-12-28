@@ -323,10 +323,9 @@ describe("aging tier", () => {
     expect(inferAgingTierFromFicha(null)).toBe("none");
   });
 
-  // TODO(bug): cavatale-rating.ts `inferAgingTierFromFicha` matches /años?/ AFTER
-  // stripping diacritics, so "años" (→ "anos") never matches. Flip to `it` once fixed.
-  it.fails("treats 'N años' in the ficha as aged", () => {
+  it("treats 'N años' in the ficha as aged", () => {
     expect(inferAgingTierFromFicha("2 años en botella")).toBe("aged");
+    expect(inferAgingTierFromFicha("1 año en roble")).toBe("aged");
   });
 
   it("prefers ficha over the model tier only when the ficha has a signal", () => {
@@ -381,14 +380,13 @@ describe("sanitizeCavataleEvidence", () => {
     expect(people("named", "Alejandro Fernández")).toBe("named");
   });
 
-  // TODO(bug): cavatale-rating.ts `citeHasHumanLink` matches "son" as a substring, so
-  // surnames like Anderson/Johnson (or Spanish "son") count as a human link and
-  // keep an unsupported 'rich'. Flip to `it` once the regex uses word boundaries.
-  it.fails("does not treat a '-son' surname as a human link", () => {
-    expect(
-      sanitizeCavataleEvidence(ev({ people: "rich" }), cites({ peopleCite: "Vinificado por Paul Anderson" }))
-        .people
-    ).toBe("named");
+  it("does not treat a '-son' surname or Spanish 'son' as a human link", () => {
+    const people = (peopleCite: string) =>
+      sanitizeCavataleEvidence(ev({ people: "rich" }), cites({ peopleCite })).people;
+    expect(people("Vinificado por Paul Anderson")).toBe("named");
+    expect(people("Los vinos de Juan Pérez son elegantes")).toBe("named");
+    expect(people("Made by Tom Smith and his son")).toBe("rich");
+    expect(people("Run by Mark Davis, son of the founder")).toBe("rich");
   });
 
   it("requires place specifics (and a human link for 'intimate')", () => {
@@ -401,9 +399,7 @@ describe("sanitizeCavataleEvidence", () => {
     expect(place("intimate", "Finca plantada por el abuelo Manuel en 1950")).toBe("intimate");
   });
 
-  // TODO(bug): cavatale-rating.ts `citeHasPlaceSpecifics` lists "vineedo" (typo) instead of
-  // "vinedo", so a short "Viñedo …" cite is not recognized as bottle-specific.
-  it.fails("recognizes a short 'Viñedo …' cite as place-specific", () => {
+  it("recognizes a short 'Viñedo …' cite as place-specific", () => {
     expect(
       sanitizeCavataleEvidence(ev({ placeFacts: "bottleSpecific" }), cites({ placeCite: "Viñedo El Alto" }))
         .placeFacts
@@ -456,6 +452,7 @@ describe("sanitizeCavataleEvidence", () => {
       ["craft", ["fine", "outstanding"], "sound"],
       ["people", ["named", "rich"], "none"],
       ["placeFacts", ["bottleSpecific", "intimate"], "none"],
+      ["tellability", ["strong", "magnetic"], "none"],
       ["distinctiveness", ["distinct", "rare"], "typical"],
     ];
     for (const [key, claims, floor] of floors) {
@@ -466,14 +463,13 @@ describe("sanitizeCavataleEvidence", () => {
     }
   });
 
-  // TODO(bug): cavatale-rating.ts sanitize for tellability: 'magnetic' with no cite
-  // falls to 'mild', but 'strong' with no cite falls to 'none' — claiming more wins.
-  it.fails("does not reward an unsupported 'magnetic' over an unsupported 'strong'", () => {
-    const magnetic = sanitizeCavataleEvidence(ev({ tellability: "magnetic" }), NO_CITES);
-    const strong = sanitizeCavataleEvidence(ev({ tellability: "strong" }), NO_CITES);
-    expect(rank("tellability", magnetic.tellability)).toBeLessThanOrEqual(
-      rank("tellability", strong.tellability)
-    );
+  it("does not reward an unsupported 'magnetic' over an unsupported 'strong'", () => {
+    for (const tellCite of ["", "x".repeat(10), "x".repeat(20)]) {
+      const magnetic = sanitizeCavataleEvidence(ev({ tellability: "magnetic" }), cites({ tellCite }));
+      const strong = sanitizeCavataleEvidence(ev({ tellability: "strong" }), cites({ tellCite }));
+      expect(magnetic.tellability, `tellCite length ${tellCite.length}`).toBe(strong.tellability);
+    }
+    expect(sanitizeCavataleEvidence(ev({ tellability: "magnetic" }), NO_CITES).tellability).toBe("none");
   });
 });
 
@@ -497,7 +493,7 @@ describe("parsing raw evidence", () => {
       craft: "sound",
       people: "none",
       placeFacts: "none",
-      tellability: "mild",
+      tellability: "none",
       distinctiveness: "typical",
       agingTier: "aged",
     });

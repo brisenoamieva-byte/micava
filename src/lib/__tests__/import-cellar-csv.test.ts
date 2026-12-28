@@ -205,9 +205,17 @@ describe("importWinesFromCsv — row validation", () => {
     ]);
   });
 
-  it.todo(
-    "error row numbers count non-blank parsed rows, not file lines (blank lines / multi-line quoted cells shift them)"
-  );
+  it("numbers rows by non-blank records (header = 1), not by physical file lines", () => {
+    const res = importWinesFromCsv('name,vintage,notes\n\nA,abc,\n"B",2020,"line 1\nline 2"\n,2019,\n');
+    expect(res.errors).toEqual([
+      expect.objectContaining({ row: 2, column: "vintage" }),
+      expect.objectContaining({ row: 4, column: "name" }),
+    ]);
+    expect(res.ok.map((r) => [r.row, r.draft.name])).toEqual([
+      [2, "A"],
+      [3, "B"],
+    ]);
+  });
 });
 
 describe("importWinesFromCsv — location and cellar", () => {

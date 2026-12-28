@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-store";
 import { useT } from "@/lib/i18n";
 
@@ -11,10 +11,6 @@ export function DisplayNameEditor() {
   const [value, setValue] = useState(displayName ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!editing) setValue(displayName ?? "");
-  }, [displayName, editing]);
 
   if (!user) {
     return (
@@ -90,7 +86,10 @@ export function DisplayNameEditor() {
       <button
         type="button"
         className="text-xs underline-offset-2 hover:text-ink hover:underline"
-        onClick={() => setEditing(true)}
+        onClick={() => {
+          setValue(displayName ?? "");
+          setEditing(true);
+        }}
       >
         {t("auth.editName")}
       </button>

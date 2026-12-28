@@ -373,7 +373,7 @@ export function parseKimiResearchPayload(raw: unknown): Omit<
     : null;
   const cavataleRating = fromParts;
 
-  let kimiVivino = clampScore(
+  const kimiVivino = clampScore(
     asOptionalNumber(o.vivino ?? o.kimiVivino ?? o.vivinoEstimate)
   );
 

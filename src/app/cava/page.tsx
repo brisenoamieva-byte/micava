@@ -35,6 +35,7 @@ import { useMoney } from "@/lib/money-provider";
 import { uploadLabelImage } from "@/lib/label-image";
 import { uniqueWinesByIdentity } from "@/lib/analytics";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useLocalStorage, useLocationSearch } from "@/lib/use-browser-state";
 import type {
   DepartAction,
   DepartExtras,
@@ -67,6 +68,9 @@ const initialFilters: Filters = {
 
 type MobilePanel = "mapa" | "lista" | "detalle";
 type AppMode = "cava" | "stats";
+
+const STORY_HINT_KEY = "micava.story.hint.v1";
+const SHARE_NUDGE_KEY = "micava.share.nudge.v1";
 
 function formatCloudNotice(
   message: string,
@@ -130,7 +134,7 @@ export default function CavaPage() {
   const { priceOf, display } = useMoney();
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initialFilters);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pickedId, setSelectedId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("lista");
   const [mode, setMode] = useState<AppMode>("cava");
   /** Where to return after leaving Detalle (mapa vs lista). */
@@ -156,11 +160,15 @@ export default function CavaPage() {
   const [movingWineId, setMovingWineId] = useState<string | null>(null);
   const [moveSheetWine, setMoveSheetWine] = useState<Wine | null>(null);
   const [inviteClubOpen, setInviteClubOpen] = useState(false);
-  const [storyHintDismissed, setStoryHintDismissed] = useState(false);
+  const [storyHintStored, setStoryHintStored] = useLocalStorage(STORY_HINT_KEY);
+  const storyHintDismissed = storyHintStored === "1";
   const [showHowTo, setShowHowTo] = useState(false);
   const [shareCavaOpen, setShareCavaOpen] = useState(false);
   const [writeOpen, setWriteOpen] = useState(false);
-  const [shareNudgeDismissed, setShareNudgeDismissed] = useState(true);
+  const [shareNudgeStored, setShareNudgeStored] = useLocalStorage(SHARE_NUDGE_KEY);
+  /** Hidden until storage is read, so the nudge never flashes. */
+  const shareNudgeDismissed =
+    shareNudgeStored === undefined || shareNudgeStored === "1";
   const [clearing, setClearing] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [locateTargetId, setLocateTargetId] = useState<string | null>(null);
@@ -208,17 +216,15 @@ export default function CavaPage() {
     }
   }
 
-  useEffect(() => {
-    try {
-      if (typeof window === "undefined") return;
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("mode") === "stats" || params.get("focus") === "open-tonight") {
-        setMode("stats");
-      }
-    } catch {
-      /* ignore */
+  const search = useLocationSearch();
+  const [appliedSearch, setAppliedSearch] = useState("");
+  if (search !== appliedSearch) {
+    setAppliedSearch(search);
+    const params = new URLSearchParams(search);
+    if (params.get("mode") === "stats" || params.get("focus") === "open-tonight") {
+      setMode("stats");
     }
-  }, []);
+  }
 
   /** Soft invite gate: logged-in members without invited_at go redeem a code. */
   useEffect(() => {
@@ -266,35 +272,12 @@ export default function CavaPage() {
     }
   }, [ready, mode, wines.length]);
 
-  useEffect(() => {
-    try {
-      setStoryHintDismissed(
-        localStorage.getItem("micava.story.hint.v1") === "1"
-      );
-      setShareNudgeDismissed(
-        localStorage.getItem("micava.share.nudge.v1") === "1"
-      );
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
   function dismissStoryHint() {
-    setStoryHintDismissed(true);
-    try {
-      localStorage.setItem("micava.story.hint.v1", "1");
-    } catch {
-      /* ignore */
-    }
+    setStoryHintStored("1");
   }
 
   function dismissShareNudge() {
-    setShareNudgeDismissed(true);
-    try {
-      localStorage.setItem("micava.share.nudge.v1", "1");
-    } catch {
-      /* ignore */
-    }
+    setShareNudgeStored("1");
   }
 
   function openShareCava() {
@@ -302,12 +285,11 @@ export default function CavaPage() {
     setShareCavaOpen(true);
   }
 
-  useEffect(() => {
-    if (!selectedId && wines[0]) setSelectedId(wines[0].id);
-    if (selectedId && !wines.some((w) => w.id === selectedId)) {
-      setSelectedId(wines[0]?.id ?? null);
-    }
-  }, [wines, selectedId]);
+  /** The tapped bottle, or the first one while nothing valid is picked. */
+  const selectedId =
+    pickedId && wines.some((w) => w.id === pickedId)
+      ? pickedId
+      : (wines[0]?.id ?? null);
 
   const visible = useMemo(
     () => filterWines(wines, filters, priceOf),
@@ -393,6 +375,7 @@ export default function CavaPage() {
       setActiveCellarId(first.cellarId);
     }
     if (visible.length === 1 && !visible.some((w) => w.id === selectedId)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- once per query (ref-guarded); later taps must win, so it can't be derived
       setSelectedId(first.id);
     }
 
@@ -439,14 +422,9 @@ export default function CavaPage() {
 
   // Persist dismissal once they already have a story for the focus wine.
   useEffect(() => {
-    if (!selectedHasStory || storyHintDismissed) return;
-    setStoryHintDismissed(true);
-    try {
-      localStorage.setItem("micava.story.hint.v1", "1");
-    } catch {
-      /* ignore */
-    }
-  }, [selectedHasStory, storyHintDismissed]);
+    if (!selectedHasStory || storyHintStored !== null) return;
+    setStoryHintStored("1");
+  }, [selectedHasStory, storyHintStored, setStoryHintStored]);
 
   const stats = cellarStats(visible, {
     cols: activeCellar?.cols,

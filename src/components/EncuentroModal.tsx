@@ -96,8 +96,13 @@ function draftToIdentity(
   };
 }
 
-export function EncuentroModal({
-  open,
+export function EncuentroModal(props: Props) {
+  if (!props.open) return null;
+  return <EncuentroSheet {...props} />;
+}
+
+/** Mounted on open, so every encounter starts from a clean state. */
+function EncuentroSheet({
   onClose,
   onSave,
   onAlsoAddToCava,
@@ -105,8 +110,10 @@ export function EncuentroModal({
 }: Props) {
   const t = useT();
   const { locale } = useLocale();
-  const [step, setStep] = useState<Step>("identify");
-  const [identity, setIdentity] = useState<EncounterDraft>(emptyIdentity);
+  const [seeded] = useState(() => draftToIdentity(prefill));
+  const hasPrefill = Boolean(seeded.name.trim());
+  const [step, setStep] = useState<Step>(hasPrefill ? "story" : "identify");
+  const [identity, setIdentity] = useState<EncounterDraft>(seeded);
   const [research, setResearch] = useState<KimiResearch>(emptyKimiResearch);
   const [scanning, setScanning] = useState(false);
   const [enriching, setEnriching] = useState(false);
@@ -121,41 +128,16 @@ export function EncuentroModal({
   const enrichAbortRef = useRef<AbortController | null>(null);
   const researchAbortRef = useRef<AbortController | null>(null);
   /** True only when opened with a named prefill — starts research once. */
-  const pendingPrefillStory = useRef(false);
+  const pendingPrefillStory = useRef(hasPrefill);
 
   useEffect(() => {
-    if (!open) {
-      pendingPrefillStory.current = false;
-      return;
-    }
-    const seeded = draftToIdentity(prefill);
-    const hasPrefill = Boolean(seeded.name.trim());
-    pendingPrefillStory.current = hasPrefill;
-    setStep(hasPrefill ? "story" : "identify");
-    setIdentity(seeded);
-    setResearch(emptyKimiResearch);
-    setScanning(false);
-    setEnriching(false);
-    setScanHint("");
-    setError("");
-    setKimiLoading(false);
-    setThinHint(false);
-    setSaved(false);
-    setShareHint(null);
-    setScanImages([]);
-    scanAbortRef.current?.abort();
-    enrichAbortRef.current?.abort();
-    researchAbortRef.current?.abort();
-  }, [open, prefill]);
-
-  useEffect(() => {
-    if (!open || !pendingPrefillStory.current) return;
+    if (!pendingPrefillStory.current) return;
     if (step !== "story" || !identity.name.trim()) return;
     pendingPrefillStory.current = false;
     void handleResearch(identity);
     // Prefill-only auto-start; scan path calls beginStory itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, step, identity.name]);
+  }, [step, identity.name]);
 
   useEffect(() => {
     return () => {
@@ -164,8 +146,6 @@ export function EncuentroModal({
       researchAbortRef.current?.abort();
     };
   }, []);
-
-  if (!open) return null;
 
   async function handleScanImages(urls: string[]) {
     if (!urls.length || scanning) return;

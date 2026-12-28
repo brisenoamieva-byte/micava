@@ -318,8 +318,8 @@ export function sanitizeCavataleEvidence(
   evidence: CavataleRatingEvidence,
   cites: CavataleRatingCites
 ): CavataleRatingEvidence {
-  let { craft, people, placeFacts, tellability, distinctiveness, agingTier } =
-    evidence;
+  const { agingTier } = evidence;
+  let { craft, people, placeFacts, tellability, distinctiveness } = evidence;
 
   if (craft === "outstanding" && !citeSupportsOutstanding(cites.craftCite)) {
     craft = citeHasSubstance(cites.craftCite, 15) ? "fine" : "sound";
@@ -743,21 +743,6 @@ function pickLowerByRank<T extends string>(
   return rank[a] <= rank[b] ? a : b;
 }
 
-function majorityByRank<T extends string>(
-  values: T[],
-  rank: Record<T, number>
-): T {
-  const counts = new Map<T, number>();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  let maxCount = 0;
-  for (const c of counts.values()) maxCount = Math.max(maxCount, c);
-  const tied = [...counts.entries()]
-    .filter(([, c]) => c === maxCount)
-    .map(([k]) => k)
-    .sort((a, b) => rank[a] - rank[b]);
-  return tied[Math.floor((tied.length - 1) / 2)] ?? values[0];
-}
-
 /**
  * @deprecated Prefer mergeEvidenceMajority — always-low merge systematically underrates.
  */
@@ -882,7 +867,7 @@ export function applyIdentityEvidenceAnchors(
   const winery = normId(wine.winery ?? "");
   const region = normId(wine.region ?? "");
   const blob = `${name} ${winery}`;
-  let e = { ...evidence };
+  const e = { ...evidence };
   let anchored = false;
 
   const isEmilioMoro =

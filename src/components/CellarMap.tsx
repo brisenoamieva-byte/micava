@@ -25,6 +25,7 @@ import {
   DRINK_STATUS_DOT,
 } from "@/components/DrinkWindowBadge";
 import { drinkStatus } from "@/lib/drink-window";
+import { useHydrated, useLocalStorage } from "@/lib/use-browser-state";
 
 /** Cap Abajo chips so huge imports don't paint hundreds of nodes at once. */
 const ABAJO_PREVIEW = 24;
@@ -250,13 +251,18 @@ function useExpandedZoom(active: boolean) {
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  zoomRef.current = zoom;
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) setZoom(1);
+  }
 
   useEffect(() => {
-    if (!active) {
-      setZoom(1);
-      return;
-    }
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  useEffect(() => {
+    if (!active) return;
 
     let cancelled = false;
     let raf = 0;
@@ -368,11 +374,17 @@ export function CellarMap({
   const narrowMap = useNarrowMap();
   const tapHint = touchUi || narrowMap;
   const [expanded, setExpanded] = useState(false);
-  const [portalReady, setPortalReady] = useState(false);
+  const portalReady = useHydrated();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overTarget, setOverTarget] = useState<string | null>(null);
-  const [showMoveHint, setShowMoveHint] = useState(false);
+  const [moveHintStored, setMoveHintStored] = useLocalStorage(MOVE_HINT_KEY);
+  const showMoveHint = moveHintStored !== undefined && moveHintStored !== "1";
   const [abajoExpanded, setAbajoExpanded] = useState(false);
+  const [abajoCellarId, setAbajoCellarId] = useState(cellarId);
+  if (abajoCellarId !== cellarId) {
+    setAbajoCellarId(cellarId);
+    setAbajoExpanded(false);
+  }
 
   const slotById = useMemo(
     () => buildSlotWineIndex(wines, cellarId),
@@ -383,9 +395,6 @@ export function CellarMap({
     [wines]
   );
 
-  useEffect(() => {
-    setAbajoExpanded(false);
-  }, [cellarId]);
   const didDrag = useRef(false);
   const mapScrollRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -420,17 +429,6 @@ export function CellarMap({
     tryUnlockOrientation();
   }
 
-  useEffect(() => {
-    setPortalReady(true);
-  }, []);
-
-  useEffect(() => {
-    try {
-      setShowMoveHint(localStorage.getItem(MOVE_HINT_KEY) !== "1");
-    } catch {
-      setShowMoveHint(true);
-    }
-  }, []);
 
   useEffect(() => {
     if (!focusWineId) return;
@@ -450,12 +448,7 @@ export function CellarMap({
   }, [focusWineId, focusToken, cellarId, cols, rows, wines.length]);
 
   function dismissMoveHint() {
-    setShowMoveHint(false);
-    try {
-      localStorage.setItem(MOVE_HINT_KEY, "1");
-    } catch {
-      /* ignore */
-    }
+    setMoveHintStored("1");
   }
 
   useEffect(() => {
@@ -470,7 +463,6 @@ export function CellarMap({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded]);
   const emptyTapRef = useRef<{
     slot: string;
@@ -485,6 +477,7 @@ export function CellarMap({
     timer: ReturnType<typeof setTimeout> | null;
   } | null>(null);
 
+  const rowsKey = rows.join(",");
   /** Cancel long-press when the map itself is scrolling (avoids move vs pan fight). */
   useEffect(() => {
     const el = expanded ? zoomViewportRef.current : mapScrollRef.current;
@@ -497,7 +490,7 @@ export function CellarMap({
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, [expanded, zoomViewportRef, wines.length, cols, rows.join(",")]);
+  }, [expanded, zoomViewportRef, wines.length, cols, rowsKey]);
 
   const activeMoveId = movingWineId || dragId;
   const movingWine = activeMoveId

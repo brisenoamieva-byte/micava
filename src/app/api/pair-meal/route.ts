@@ -244,7 +244,7 @@ export async function POST(request: Request) {
     }
   }
 
-  let first = await callPairLlm(llm, system, userText);
+  const first = await callPairLlm(llm, system, userText);
   primaryUsage = addKimiUsage(primaryUsage, first.usage);
 
   let content: string | null = first.ok ? first.content : null;

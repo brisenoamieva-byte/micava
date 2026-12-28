@@ -13,25 +13,21 @@ import {
 } from "@/lib/invite";
 import { useT } from "@/lib/i18n";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useLocationSearch } from "@/lib/use-browser-state";
 
 function storePendingInvite(code: string) {
   const secure = window.location.protocol === "https:";
   document.cookie = `${PENDING_INVITE_COOKIE}=${encodeURIComponent(code)}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
-function inviteFromUrl(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const raw =
-      params.get("codigo") ||
-      params.get("code") ||
-      params.get("invite") ||
-      "";
-    return normalizeInviteCode(raw);
-  } catch {
-    return "";
-  }
+function inviteFromSearch(search: string): string {
+  const params = new URLSearchParams(search);
+  const raw =
+    params.get("codigo") ||
+    params.get("code") ||
+    params.get("invite") ||
+    "";
+  return normalizeInviteCode(raw);
 }
 
 export function RegisterForm() {
@@ -49,13 +45,18 @@ export function RegisterForm() {
   const [copied, setCopied] = useState(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const fromUrl = inviteFromUrl();
-    if (!fromUrl) return;
-    setInviteCode(fromUrl);
+  const search = useLocationSearch();
+  const linkCode = inviteFromSearch(search);
+  const [appliedLinkCode, setAppliedLinkCode] = useState("");
+  if (linkCode && linkCode !== appliedLinkCode) {
+    setAppliedLinkCode(linkCode);
+    setInviteCode(linkCode);
     setCodeFromLink(true);
-    storePendingInvite(fromUrl);
-  }, []);
+  }
+
+  useEffect(() => {
+    if (linkCode) storePendingInvite(linkCode);
+  }, [linkCode]);
 
   async function copyInviteCode() {
     const value = normalizeInviteCode(inviteCode);

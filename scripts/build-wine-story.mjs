@@ -58,14 +58,23 @@ async function ensureMarks() {
     seen[p] = 1;
     stack.push(p);
   };
-  for (let x = 0; x < info.width; x++) push(x, 0), push(x, info.height - 1);
-  for (let y = 0; y < info.height; y++) push(0, y), push(info.width - 1, y);
+  for (let x = 0; x < info.width; x++) {
+    push(x, 0);
+    push(x, info.height - 1);
+  }
+  for (let y = 0; y < info.height; y++) {
+    push(0, y);
+    push(info.width - 1, y);
+  }
   while (stack.length) {
     const p = stack.pop();
     data[p * 4 + 3] = 0;
     const x = p % info.width;
     const y = Math.floor(p / info.width);
-    push(x + 1, y), push(x - 1, y), push(x, y + 1), push(x, y - 1);
+    push(x + 1, y);
+    push(x - 1, y);
+    push(x, y + 1);
+    push(x, y - 1);
   }
   const raw = { raw: { width: info.width, height: info.height, channels: 4 } };
   await sharp(Buffer.from(data), raw).trim({ threshold: 1 }).png().toFile(path.join(templateDir, "mark.png"));

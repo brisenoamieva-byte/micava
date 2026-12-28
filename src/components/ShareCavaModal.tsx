@@ -39,6 +39,8 @@ type Props = {
   onClose: () => void;
 };
 
+type HandleCheck = { hint: string | null; ok: boolean };
+
 export function ShareCavaModal({ open, onClose }: Props) {
   const t = useT();
   const { locale } = useLocale();
@@ -52,8 +54,6 @@ export function ShareCavaModal({ open, onClose }: Props) {
 
   const [formCavaPublic, setFormCavaPublic] = useState(false);
   const [formHandle, setFormHandle] = useState("");
-  const [handleHint, setHandleHint] = useState<string | null>(null);
-  const [handleOk, setHandleOk] = useState(false);
   const [formCountry, setFormCountry] = useState("");
   const [formCity, setFormCity] = useState("");
   const [formBio, setFormBio] = useState("");
@@ -95,55 +95,58 @@ export function ShareCavaModal({ open, onClose }: Props) {
     };
   }, [open, user, loadOwn]);
 
+  const typedHandle = normalizePublicHandle(formHandle);
+  const localHandleCheck = ((): HandleCheck | null => {
+    if (!formCavaPublic) return { hint: null, ok: false };
+    if (!typedHandle) return { hint: t("share.chooseHandle"), ok: false };
+    const formatErr = publicHandleValidationError(typedHandle);
+    if (formatErr) return { hint: formatErr, ok: false };
+    if (own?.public_handle === typedHandle) {
+      return { hint: t("share.linkWillBe", { handle: typedHandle }), ok: true };
+    }
+    return null;
+  })();
+  const needsRemoteCheck = localHandleCheck === null;
+  const [remoteCheck, setRemoteCheck] = useState<
+    (HandleCheck & { handle: string }) | null
+  >(null);
+  const handleCheck: HandleCheck = localHandleCheck ??
+    (remoteCheck?.handle === typedHandle ? remoteCheck : null) ?? {
+      hint: null,
+      ok: false,
+    };
+  const handleHint = handleCheck.hint;
+  const handleOk = handleCheck.ok;
+
   useEffect(() => {
-    if (!open) return;
-    if (!formCavaPublic) {
-      setHandleHint(null);
-      setHandleOk(false);
-      return;
-    }
-    const normalized = normalizePublicHandle(formHandle);
-    if (!normalized) {
-      setHandleHint(t("share.chooseHandle"));
-      setHandleOk(false);
-      return;
-    }
-    const formatErr = publicHandleValidationError(normalized);
-    if (formatErr) {
-      setHandleHint(formatErr);
-      setHandleOk(false);
-      return;
-    }
-    if (own?.public_handle === normalized) {
-      setHandleHint(t("share.linkWillBe", { handle: normalized }));
-      setHandleOk(true);
-      return;
-    }
+    if (!open || !needsRemoteCheck) return;
+    const handle = typedHandle;
     let cancelled = false;
     const timeoutId = window.setTimeout(() => {
       void (async () => {
         const { available, error: err } =
-          await checkPublicHandleAvailable(normalized);
+          await checkPublicHandleAvailable(handle);
         if (cancelled) return;
         if (err && !available) {
-          setHandleHint(err);
-          setHandleOk(false);
+          setRemoteCheck({ handle, hint: err, ok: false });
           return;
         }
         if (!available) {
-          setHandleHint(t("share.handleTaken"));
-          setHandleOk(false);
+          setRemoteCheck({ handle, hint: t("share.handleTaken"), ok: false });
           return;
         }
-        setHandleHint(t("share.handleAvailable", { handle: normalized }));
-        setHandleOk(true);
+        setRemoteCheck({
+          handle,
+          hint: t("share.handleAvailable", { handle }),
+          ok: true,
+        });
       })();
     }, 400);
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [open, formHandle, formCavaPublic, own?.public_handle, t]);
+  }, [open, needsRemoteCheck, typedHandle, t]);
 
   useEffect(() => {
     if (!open) return;

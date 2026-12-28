@@ -26,6 +26,10 @@ import { clientCountryCodeHint } from "@/lib/market-geo";
 import { AiTheaterStatus } from "@/components/AiTheaterStatus";
 import { CavataleRatingCard } from "@/components/CavataleRatingCard";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { readLocal, writeLocal } from "@/lib/use-browser-state";
+
+const STORY_INVITE_KEY = "micava.storyWow.invite";
+
 type Props = {
   wine: Wine | null;
   onBack?: () => void;
@@ -62,7 +66,12 @@ type Props = {
   onInviteFriend?: () => void;
 };
 
-export function WineDetail({
+export function WineDetail(props: Props) {
+  return <WineDetailView key={props.wine?.id ?? ""} {...props} />;
+}
+
+/** Keyed by wine, so switching bottles starts from a clean detail. */
+function WineDetailView({
   wine,
   onBack,
   backLabel = "",
@@ -101,9 +110,17 @@ export function WineDetail({
   const [applyHint, setApplyHint] = useState<string | null>(null);
   const [priceVerifyLoading, setPriceVerifyLoading] = useState(false);
   const [priceVerifyError, setPriceVerifyError] = useState("");
-  const [labelSrc, setLabelSrc] = useState<string | null>(null);
+  const [resolvedLabel, setResolvedLabel] = useState<{
+    path: string;
+    url: string | null;
+  } | null>(null);
+  const labelPath = wine?.labelImageUrl ?? null;
+  const labelSrc =
+    labelPath && resolvedLabel?.path === labelPath ? resolvedLabel.url : null;
   const [correctionOpen, setCorrectionOpen] = useState(false);
-  const [correctionDraft, setCorrectionDraft] = useState("");
+  const [correctionDraft, setCorrectionDraft] = useState(
+    wine?.kimiUserNote ?? ""
+  );
   const [correctionError, setCorrectionError] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [showInviteNudge, setShowInviteNudge] = useState(false);
@@ -111,52 +128,22 @@ export function WineDetail({
   const priceVerifyAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setShareHint(null);
-    setKimiLoading(false);
-    setKimiError("");
-    setResearchJustDone(false);
-    setThinStoryHint(false);
-    setApplyHint(null);
-    setPriceVerifyLoading(false);
-    setPriceVerifyError("");
-    setLabelSrc(null);
-    setCorrectionOpen(false);
-    setCorrectionDraft(wine?.kimiUserNote ?? "");
-    setCorrectionError("");
-    setShowMore(false);
-    setShowInviteNudge(false);
-    researchAbortRef.current?.abort();
-    researchAbortRef.current = null;
-    priceVerifyAbortRef.current?.abort();
-    priceVerifyAbortRef.current = null;
-  }, [wine?.id]);
+    return () => {
+      researchAbortRef.current?.abort();
+      priceVerifyAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!researchJustDone || !onInviteFriend) return;
-    try {
-      const key = "micava.storyWow.invite";
-      if (localStorage.getItem(key) === "1") return;
-      setShowInviteNudge(true);
-      localStorage.setItem(key, "1");
-    } catch {
-      setShowInviteNudge(true);
-    }
-  }, [researchJustDone, onInviteFriend]);
-
-  useEffect(() => {
+    if (!labelPath) return;
     let cancelled = false;
-    const path = wine?.labelImageUrl;
-    if (!path) {
-      setLabelSrc(null);
-      return;
-    }
-    void resolveLabelImageUrl(path).then((url) => {
-      if (!cancelled) setLabelSrc(url);
+    void resolveLabelImageUrl(labelPath).then((url) => {
+      if (!cancelled) setResolvedLabel({ path: labelPath, url });
     });
     return () => {
       cancelled = true;
     };
-  }, [wine?.labelImageUrl]);
+  }, [labelPath]);
 
   const resolvedBackLabel = backLabel || t("common.back");
 
@@ -462,6 +449,10 @@ export function WineDetail({
       }
       const n = typeof applied === "number" ? applied : 1;
       setResearchJustDone(true);
+      if (onInviteFriend && readLocal(STORY_INVITE_KEY) !== "1") {
+        setShowInviteNudge(true);
+        writeLocal(STORY_INVITE_KEY, "1");
+      }
       const thin =
         payload.thinStory === true || isThinKimiStory(research);
       setThinStoryHint(thin);

@@ -6,11 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { clientCountryCodeHint } from "@/lib/market-geo";
+import { useHydrated, useLocalStorage } from "@/lib/use-browser-state";
 import {
   CURRENCY_STORAGE_KEY,
   DEFAULT_DISPLAY_CURRENCY,
@@ -48,39 +48,34 @@ type MoneyContextValue = {
 const MoneyContext = createContext<MoneyContextValue | null>(null);
 
 export function MoneyProvider({ children }: { children: ReactNode }) {
-  const [display, setDisplayState] = useState<DisplayCurrency>(
-    DEFAULT_DISPLAY_CURRENCY
+  const hydrated = useHydrated();
+  const [stored, setStored] = useLocalStorage(CURRENCY_STORAGE_KEY);
+  const chosen = parseDisplayCurrency(stored);
+  const [regionCurrency, setRegionCurrency] = useState<DisplayCurrency | null>(
+    null
   );
+  const hintCurrency: DisplayCurrency | null =
+    hydrated && clientCountryCodeHint() === "MX" ? "MXN" : null;
+  const display =
+    chosen ?? regionCurrency ?? hintCurrency ?? DEFAULT_DISPLAY_CURRENCY;
   const [usdMxn, setUsdMxn] = useState(FALLBACK_USD_MXN);
-  const chosenRef = useRef(false);
 
+  const needsRegion = stored !== undefined && !chosen;
   useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(CURRENCY_STORAGE_KEY);
-    } catch {
-      saved = null;
-    }
-    const chosen = parseDisplayCurrency(saved);
-    if (chosen) {
-      chosenRef.current = true;
-      setDisplayState(chosen);
-      return;
-    }
-    if (clientCountryCodeHint() === "MX") setDisplayState("MXN");
+    if (!needsRegion) return;
     let cancelled = false;
     void fetch("/api/region")
       .then((res) => (res.ok ? res.json() : null))
       .then((body: { currency?: string } | null) => {
-        if (cancelled || chosenRef.current) return;
+        if (cancelled) return;
         const next = parseDisplayCurrency(body?.currency);
-        if (next) setDisplayState(next);
+        if (next) setRegionCurrency(next);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [needsRegion]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,15 +97,10 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     setMoneyRuntime({ display, usdMxn });
   }, [display, usdMxn]);
 
-  const setDisplay = useCallback((next: DisplayCurrency) => {
-    chosenRef.current = true;
-    setDisplayState(next);
-    try {
-      localStorage.setItem(CURRENCY_STORAGE_KEY, next);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const setDisplay = useCallback(
+    (next: DisplayCurrency) => setStored(next),
+    [setStored]
+  );
 
   const toDisplay = useCallback(
     (amount: number, sourceCurrency: string | null | undefined) =>

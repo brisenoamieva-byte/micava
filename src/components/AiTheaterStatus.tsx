@@ -26,13 +26,14 @@ export function AiTheaterStatus({ active, className = "" }: Props) {
     [t]
   );
   const [index, setIndex] = useState(0);
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    setIndex(0);
+  }
 
   useEffect(() => {
-    if (!active) {
-      setIndex(0);
-      return;
-    }
-    setIndex(0);
+    if (!active) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % stages.length);
     }, INTERVAL_MS);

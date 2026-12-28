@@ -370,7 +370,7 @@ async function classifyEvidenceStable(
   evidence: CavataleRatingEvidence | null;
   usage: KimiTokenUsage | null;
 }> {
-  let runs = await Promise.all([
+  const runs = await Promise.all([
     classifyEvidenceOnce(llm, identity, prior, 42),
     classifyEvidenceOnce(llm, identity, prior, 43),
     classifyEvidenceOnce(llm, identity, prior, 44),

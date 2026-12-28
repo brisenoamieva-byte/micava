@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { AiTheaterStatus } from "@/components/AiTheaterStatus";
 import { useLocale, useT } from "@/lib/i18n";
 import { clientCountryCodeHint } from "@/lib/market-geo";
@@ -19,7 +19,13 @@ type Props = {
   onOpenWine: (wineId: string) => void;
 };
 
-export function FoodPairModal({ open, wines, onClose, onOpenWine }: Props) {
+export function FoodPairModal(props: Props) {
+  if (!props.open) return null;
+  return <FoodPairSheet {...props} />;
+}
+
+/** Mounted on open, so every pairing starts with an empty dish. */
+function FoodPairSheet({ wines, onClose, onOpenWine }: Props) {
   const t = useT();
   const { locale } = useLocale();
   const [dish, setDish] = useState("");
@@ -27,17 +33,6 @@ export function FoodPairModal({ open, wines, onClose, onOpenWine }: Props) {
   const [error, setError] = useState("");
   const [result, setResult] = useState<PairMealResult | null>(null);
   const [askedDish, setAskedDish] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setDish("");
-    setLoading(false);
-    setError("");
-    setResult(null);
-    setAskedDish("");
-  }, [open]);
-
-  if (!open) return null;
 
   const wineById = new Map(wines.map((w) => [w.id, w]));
   const pick = result ? wineById.get(result.wineId) : null;

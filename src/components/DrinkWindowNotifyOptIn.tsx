@@ -5,6 +5,7 @@ import { wineIdentityKey } from "@/lib/analytics";
 import { drinkStatus, isInDrinkWindow } from "@/lib/drink-window";
 import { useT } from "@/lib/i18n";
 import type { Wine } from "@/lib/types";
+import { useHydrated, useLocalStorage } from "@/lib/use-browser-state";
 
 const PREF_KEY = "cavatale.notify.drinkWindow";
 const LAST_DIGEST_KEY = "cavatale.notify.drinkWindow.lastAt";
@@ -62,10 +63,17 @@ function writePeakIds(ids: Set<string>) {
  */
 export function DrinkWindowNotifyOptIn({ wines }: Props) {
   const t = useT();
-  const [perm, setPerm] = useState<NotificationPermission | "unsupported">(
-    "default"
-  );
-  const [enabled, setEnabled] = useState(false);
+  const hydrated = useHydrated();
+  const [askedPerm, setPerm] = useState<NotificationPermission | null>(null);
+  const perm: NotificationPermission | "unsupported" =
+    askedPerm ??
+    (!hydrated
+      ? "default"
+      : "Notification" in window
+        ? Notification.permission
+        : "unsupported");
+  const [enabledStored, setEnabledStored] = useLocalStorage(PREF_KEY);
+  const enabled = enabledStored === "1";
   const [busy, setBusy] = useState(false);
 
   const readyCount = useMemo(
@@ -77,19 +85,6 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
     [wines]
   );
   const peakCount = peakWines.length;
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setPerm("unsupported");
-      return;
-    }
-    setPerm(Notification.permission);
-    try {
-      setEnabled(localStorage.getItem(PREF_KEY) === "1");
-    } catch {
-      setEnabled(false);
-    }
-  }, []);
 
   // Peak-entry alerts: fire when new peak identities appear.
   useEffect(() => {
@@ -184,8 +179,7 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
       const result = await Notification.requestPermission();
       setPerm(result);
       if (result === "granted") {
-        localStorage.setItem(PREF_KEY, "1");
-        setEnabled(true);
+        setEnabledStored("1");
         // Seed peaks so enabling doesn't dump every current peak as "new".
         writePeakIds(
           new Set(
@@ -203,8 +197,7 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
   }
 
   function disable() {
-    localStorage.removeItem(PREF_KEY);
-    setEnabled(false);
+    setEnabledStored(null);
   }
 
   return (

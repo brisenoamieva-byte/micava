@@ -28,10 +28,7 @@ export function NewPasswordForm() {
   const [hasSession, setHasSession] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) {
-      setReady(true);
-      return;
-    }
+    if (!isSupabaseConfigured()) return;
 
     const supabase = createClient();
     let cancelled = false;

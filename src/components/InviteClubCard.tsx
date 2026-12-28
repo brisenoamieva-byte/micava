@@ -35,21 +35,23 @@ type Props = {
 };
 
 export function InviteClubCard({ open, onClose }: Props) {
+  if (!open) return null;
+  return <InviteClubSheet onClose={onClose} />;
+}
+
+/** Mounted on open, so each opening loads the code fresh. */
+function InviteClubSheet({ onClose }: Pick<Props, "onClose">) {
   const t = useT();
   const { locale } = useLocale();
   const [invite, setInvite] = useState<MyInviteCode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => isSupabaseConfigured());
   const [founderPulse, setFounderPulse] = useState<FounderPulse | null>(null);
 
   useEffect(() => {
-    if (!open || !isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setHint(null);
-    setFounderPulse(null);
     void (async () => {
       try {
         const supabase = createClient();
@@ -119,9 +121,7 @@ export function InviteClubCard({ open, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [open, t]);
-
-  if (!open) return null;
+  }, [t]);
 
   async function copyCode() {
     if (!invite?.code) return;

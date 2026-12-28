@@ -4,12 +4,14 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { useLocale } from "@/lib/i18n";
+import { useHydrated } from "@/lib/use-browser-state";
 
 const STORAGE_KEY = "micava.desktop.cols.v1";
 /** Map % · Inventario % · Detalle % — inventario más ancho por defecto */
@@ -48,7 +50,11 @@ function loadCols(): [number, number, number] {
 export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
   const { locale } = useLocale();
   const en = locale === "en";
-  const [cols, setCols] = useState<[number, number, number] | null>(null);
+  const hydrated = useHydrated();
+  const savedCols = useMemo(() => (hydrated ? loadCols() : null), [hydrated]);
+  const [dragCols, setCols] = useState<[number, number, number] | null>(null);
+  /** Null until local widths are read, so default never flashes before saved. */
+  const cols = dragCols ?? savedCols;
   const [inventoryHeight, setInventoryHeight] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapColRef = useRef<HTMLDivElement>(null);
@@ -60,13 +66,9 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
   } | null>(null);
 
   useEffect(() => {
-    setCols(loadCols());
-  }, []);
-
-  useEffect(() => {
-    if (!cols) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cols));
-  }, [cols]);
+    if (!dragCols) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dragCols));
+  }, [dragCols]);
 
   /**
    * Inventario height = max(Bar, Ficha) content heights.
@@ -134,7 +136,6 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
     document.body.style.cursor = "";
     document.body.style.userSelect = "";
     window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerup", endDrag);
   }, [onPointerMove]);
 
   function startDrag(index: 0 | 1, e: ReactPointerEvent) {
@@ -148,7 +149,7 @@ export function ResizableDesktopPanels({ map, inventory, detail }: Props) {
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
     window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointerup", endDrag, { once: true });
   }
 
   function reset() {

@@ -43,10 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [configured]);
 
   useEffect(() => {
-    if (!configured) {
-      setReady(true);
-      return;
-    }
+    if (!configured) return;
 
     const supabase = createClient();
 
@@ -92,22 +89,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDisplayName(null);
   }, [configured]);
 
+  const sessionUser = session?.user ?? null;
+
   const refreshProfile = useCallback(async () => {
-    if (session?.user) {
-      const meta = session.user.user_metadata ?? {};
+    if (sessionUser) {
+      const meta = sessionUser.user_metadata ?? {};
       const fallback =
         (meta.display_name as string | undefined) ||
         (meta.full_name as string | undefined) ||
         (meta.name as string | undefined) ||
         null;
-      await loadProfile(session.user.id, fallback);
+      await loadProfile(sessionUser.id, fallback);
     }
-  }, [loadProfile, session?.user]);
+  }, [loadProfile, sessionUser]);
 
   const updateDisplayName = useCallback(
     async (name: string) => {
       const trimmed = name.trim();
-      if (!configured || !session?.user) {
+      if (!configured || !sessionUser) {
         return { error: "No hay sesión activa." };
       }
       if (!trimmed) {
@@ -118,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const supabase = createClient();
-      const uid = session.user.id;
+      const uid = sessionUser.id;
 
       const { data: existing } = await supabase
         .from("profiles")
@@ -146,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDisplayName(trimmed);
       return { error: null };
     },
-    [configured, session?.user]
+    [configured, sessionUser]
   );
 
   const value = useMemo(

@@ -415,7 +415,9 @@ export function CellarProvider({ children }: { children: ReactNode }) {
   const { user, ready: authReady, configured } = useAuth();
   const [wines, setWines] = useState<Wine[]>([]);
   const winesRef = useRef<Wine[]>([]);
-  winesRef.current = wines;
+  useEffect(() => {
+    winesRef.current = wines;
+  }, [wines]);
   const [history, setHistory] = useState<CellarLogEntry[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
   const [cellars, setCellars] = useState<CellarUnit[]>([]);
@@ -425,6 +427,27 @@ export function CellarProvider({ children }: { children: ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncOk, setSyncOk] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
+
+  /** null until auth resolves; "" when signed out. */
+  const authKey = !authReady ? null : configured && user ? user.id : "";
+  const [loadedAuthKey, setLoadedAuthKey] = useState<string | null>(null);
+  if (authKey !== null && authKey !== loadedAuthKey) {
+    setLoadedAuthKey(authKey);
+    if (authKey === "") {
+      setWines([]);
+      setHistory([]);
+      setEncounters([]);
+      setCellars([]);
+      setActiveCellarId(null);
+      setCanImportLocal(false);
+      setSyncError(null);
+      setSyncOk(null);
+      setReady(true);
+    } else {
+      setReady(false);
+    }
+  }
+
   const userIdRef = useRef<string | null>(null);
   /** Bumps on vaciar / user switch so in-flight cloud loads can't restore deleted bottles. */
   const loadGenRef = useRef(0);
@@ -855,7 +878,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      let includeCavataleBreakdown = cavataleBreakdownColumnsRef.current;
+      const includeCavataleBreakdown = cavataleBreakdownColumnsRef.current;
       let rows = buildRows(includeCavataleBreakdown);
       let { error } = await supabase
         .from("wines")
@@ -920,16 +943,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     if (!authReady) return;
 
     if (!configured || !user) {
-      setWines([]);
-      setHistory([]);
-      setEncounters([]);
-      setCellars([]);
-      setActiveCellarId(null);
-      setCanImportLocal(false);
-      setSyncError(null);
-      setSyncOk(null);
       allowSyncOkRef.current = false;
-      setReady(true);
       userIdRef.current = null;
       multiCellarRef.current = false;
       return;
@@ -939,7 +953,6 @@ export function CellarProvider({ children }: { children: ReactNode }) {
     const gen = ++loadGenRef.current;
     userIdRef.current = user.id;
     allowSyncOkRef.current = false;
-    setReady(false);
 
     (async () => {
       const supabase = createClient();

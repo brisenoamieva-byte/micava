@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useT } from "@/lib/i18n";
+import { useHydrated } from "@/lib/use-browser-state";
 import {
   compressImageSourceToDataUrl,
   imageFileToDataUrl,
@@ -47,16 +48,18 @@ export function LabelPhotoCapture({
   const [staging, setStaging] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
-  const [portalReady, setPortalReady] = useState(false);
+  const portalReady = useHydrated();
   /** Soft gate: añada usually lives on the back label. */
   const [needBackNudge, setNeedBackNudge] = useState(false);
+  if (needBackNudge && images.length !== 1) setNeedBackNudge(false);
 
   useEffect(() => {
-    setPortalReady(true);
+    const video = videoRef.current;
     return () => {
-      stopLiveStream();
+      for (const track of streamRef.current?.getTracks() ?? []) track.stop();
+      streamRef.current = null;
+      if (video) video.srcObject = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount cleanup only
   }, []);
 
   useEffect(() => {
@@ -75,10 +78,6 @@ export function LabelPhotoCapture({
       document.body.style.overflow = prev;
     };
   }, [liveOpen]);
-
-  useEffect(() => {
-    if (images.length !== 1) setNeedBackNudge(false);
-  }, [images.length]);
 
   function stopLiveStream() {
     const stream = streamRef.current;

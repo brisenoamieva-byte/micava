@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { getDictionary, translate } from "./translate";
@@ -85,21 +85,37 @@ function persistLocale(locale: Locale) {
   document.documentElement.lang = locale;
 }
 
+const LOCALE_CHANGE = "cavatale:locale";
+/** Read once per page load (it consumes `?lang=`), then updated by setLocale. */
+let clientLocale: Locale | null = null;
+
+function getClientLocale(): Locale {
+  clientLocale ??= readStoredLocale();
+  return clientLocale;
+}
+
+function subscribeLocale(onChange: () => void) {
+  window.addEventListener(LOCALE_CHANGE, onChange);
+  return () => window.removeEventListener(LOCALE_CHANGE, onChange);
+}
+
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
-  const [ready, setReady] = useState(false);
+  // Server and hydration render the default locale, so markup always matches.
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getClientLocale,
+    () => DEFAULT_LOCALE
+  );
 
   useEffect(() => {
-    const initial = readStoredLocale();
-    setLocaleState(initial);
-    document.documentElement.lang = initial;
-    setReady(true);
-  }, []);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
     if (!LOCALES.includes(next)) return;
-    setLocaleState(next);
+    clientLocale = next;
     persistLocale(next);
+    window.dispatchEvent(new Event(LOCALE_CHANGE));
   }, []);
 
   const dict = useMemo(() => getDictionary(locale), [locale]);
@@ -113,23 +129,6 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     () => ({ locale, dict, setLocale, t }),
     [locale, dict, setLocale, t]
   );
-
-  // Avoid SSR/client mismatch flash: render with default until hydrated.
-  if (!ready) {
-    const fallback = getDictionary(DEFAULT_LOCALE);
-    return (
-      <LocaleContext.Provider
-        value={{
-          locale: DEFAULT_LOCALE,
-          dict: fallback,
-          setLocale,
-          t: (key, params) => translate(fallback, key, params),
-        }}
-      >
-        {children}
-      </LocaleContext.Provider>
-    );
-  }
 
   return (
     <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>

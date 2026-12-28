@@ -1130,7 +1130,9 @@ function TypeDonut({
   const stroke = 11;
   const r = 50;
   const c = 2 * Math.PI * r;
-  let cursor = 0;
+  const offsets = items.map((_, i) =>
+    items.slice(0, i).reduce((sum, item) => sum + c * item.share, 0)
+  );
   return (
     <div className="shrink-0">
       <div
@@ -1155,10 +1157,10 @@ function TypeDonut({
             strokeWidth={stroke}
           />
           <g transform={`rotate(-90 ${mid} ${mid})`}>
-            {items.map((item) => {
+            {items.map((item, i) => {
               const len = c * item.share;
               const dash = `${len} ${c - len}`;
-              const el = (
+              return (
                 <circle
                   key={item.name}
                   cx={mid}
@@ -1169,12 +1171,10 @@ function TypeDonut({
                   strokeWidth={stroke}
                   strokeLinecap="butt"
                   strokeDasharray={dash}
-                  strokeDashoffset={-cursor}
+                  strokeDashoffset={-offsets[i]}
                   className="transition-all duration-700"
                 />
               );
-              cursor += len;
-              return el;
             })}
           </g>
         </svg>

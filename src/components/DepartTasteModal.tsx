@@ -38,14 +38,25 @@ function hasBits(d: DiscoveryBits): boolean {
   return Boolean(d.story || d.curiosity || d.talkHook);
 }
 
-export function DepartTasteModal({
-  open,
+export function DepartTasteModal(props: Props) {
+  if (!props.open || !props.wine) return null;
+  return (
+    <DepartTasteSheet
+      key={`${props.wine.id}:${props.action}`}
+      {...props}
+      wine={props.wine}
+    />
+  );
+}
+
+/** Mounted per wine and action, so every opening starts from a clean form. */
+function DepartTasteSheet({
   wine,
   action,
   onClose,
   onConfirm,
   onSaveDiscovery,
-}: Props) {
+}: Omit<Props, "open" | "wine"> & { wine: Wine }) {
   const t = useT();
   const { locale } = useLocale();
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -55,12 +66,12 @@ export function DepartTasteModal({
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [existingLabelSrc, setExistingLabelSrc] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const [discovery, setDiscovery] = useState<DiscoveryBits>({
-    story: null,
-    curiosity: null,
-    talkHook: null,
-  });
-  const [loadingStory, setLoadingStory] = useState(false);
+  const [discovery, setDiscovery] = useState<DiscoveryBits>(() =>
+    bitsFromWine(wine)
+  );
+  const [loadingStory, setLoadingStory] = useState(
+    () => !hasBits(bitsFromWine(wine)) && action !== "removed"
+  );
   const [storyError, setStoryError] = useState("");
   const [shareHint, setShareHint] = useState<string | null>(null);
 
@@ -84,28 +95,17 @@ export function DepartTasteModal({
         : "depart.removedLead";
 
   useEffect(() => {
-    if (!open || !wine) return;
-    setMyRating(null);
-    setNote("");
-    setPhotoDataUrl(null);
-    setStoryError("");
-    setShareHint(null);
-    const existing = bitsFromWine(wine);
-    setDiscovery(existing);
-
     let cancelled = false;
     void resolveLabelImageUrl(wine.labelImageUrl).then((src) => {
       if (!cancelled) setExistingLabelSrc(src);
     });
 
-    if (hasBits(existing) || action === "removed") {
-      setLoadingStory(false);
+    if (hasBits(bitsFromWine(wine)) || action === "removed") {
       return () => {
         cancelled = true;
       };
     }
 
-    setLoadingStory(true);
     const wineSnapshot = wine;
     void (async () => {
       try {
@@ -168,11 +168,9 @@ export function DepartTasteModal({
     return () => {
       cancelled = true;
     };
-    // Intentional: only re-run when the modal opens for a wine/action.
+    // Intentional: runs once per mount (one wine and action).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, wine?.id, action]);
-
-  if (!open || !wine) return null;
+  }, []);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

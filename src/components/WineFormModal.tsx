@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { CavataleRatingParts } from "@/lib/cavatale-rating";
 import type { Wine, WineDraft } from "@/lib/types";
 import {
@@ -114,7 +121,13 @@ function buildCatalog(wines: Wine[]): Wine[] {
   );
 }
 
-export function WineFormModal({
+export function WineFormModal(props: Props) {
+  if (!props.open) return null;
+  return <WineFormSheet {...props} />;
+}
+
+/** Mounted on open, so the form starts from the props it was opened with. */
+function WineFormSheet({
   open,
   wines,
   cellars,
@@ -136,14 +149,26 @@ export function WineFormModal({
   const scanCurrency = resolveMarketGeo({
     countryCode: clientCountryCodeHint(),
   }).currency;
-  const [draft, setDraft] = useState<WineDraft>(
-    emptyDraft(initialSlot, activeCellarId)
+  const [draft, setDraft] = useState<WineDraft>(() =>
+    editing
+      ? wineToDraft(editing)
+      : prefillDraft
+        ? {
+            ...prefillDraft,
+            cellarId: prefillDraft.cellarId ?? activeCellarId,
+            location: prefillDraft.location || initialSlot || "",
+          }
+        : emptyDraft(initialSlot, activeCellarId)
   );
   const [error, setError] = useState("");
-  /** When adding: pick from catalog first, or go straight to form. */
-  const [step, setStep] = useState<"pick" | "form">("pick");
+  /** When adding: pick from catalog first, or go straight to form (always offer scan vs manual). */
+  const [step, setStep] = useState<"pick" | "form">(
+    editing || prefillDraft || initialStep === "form" ? "form" : "pick"
+  );
   const [catalogQuery, setCatalogQuery] = useState("");
-  const [fromExisting, setFromExisting] = useState(false);
+  const [fromExisting, setFromExisting] = useState(
+    !editing && Boolean(prefillDraft)
+  );
   const [showCard, setShowCard] = useState(false);
   /** User chose to save before market enrich finishes. */
   const [skipPriceWait, setSkipPriceWait] = useState(false);
@@ -152,7 +177,7 @@ export function WineFormModal({
   const [enriching, setEnriching] = useState(false);
   const [scanHint, setScanHint] = useState("");
   const [labelImageDataUrl, setLabelImageDataUrl] = useState<string | null>(
-    null
+    !editing && prefillDraft ? (prefillLabelImage ?? null) : null
   );
   const [scanImages, setScanImages] = useState<string[]>([]);
   const [lastScanImages, setLastScanImages] = useState<string[]>([]);
@@ -199,42 +224,6 @@ export function WineFormModal({
     }
     return free;
   }, [wines, editing, targetCellar]);
-
-  useEffect(() => {
-    if (!open) return;
-    setError("");
-    setCatalogQuery("");
-    setFromExisting(false);
-    setShowCard(false);
-    setSkipPriceWait(false);
-    setScanning(false);
-    setEnriching(false);
-    setScanHint("");
-    setLabelImageDataUrl(null);
-    setScanImages([]);
-    setLastScanImages([]);
-    scanAbortRef.current?.abort();
-    scanAbortRef.current = null;
-    enrichAbortRef.current?.abort();
-    enrichAbortRef.current = null;
-    if (editing) {
-      setStep("form");
-      setDraft(wineToDraft(editing));
-    } else if (prefillDraft) {
-      setStep("form");
-      setFromExisting(true);
-      setLabelImageDataUrl(prefillLabelImage ?? null);
-      setDraft({
-        ...prefillDraft,
-        cellarId: prefillDraft.cellarId ?? activeCellarId,
-        location: prefillDraft.location || initialSlot || "",
-      });
-    } else {
-      setDraft(emptyDraft(initialSlot, activeCellarId));
-      // Always offer scan vs manual (and catalog when it exists).
-      setStep(initialStep === "form" ? "form" : "pick");
-    }
-  }, [open, editing, prefillDraft, prefillLabelImage, initialSlot, initialStep, activeCellarId]);
 
   useEffect(() => {
     return () => {
@@ -305,30 +294,32 @@ export function WineFormModal({
     }
   }
 
+  const runPendingPriceLookup = useEffectEvent(() => {
+    const fields = pendingPriceRef.current;
+    if (!fields || !draft.name.trim() || draft.price != null) return;
+    pendingPriceRef.current = null;
+    void lookupShelfPrice(
+      {
+        ...fields,
+        name: draft.name.trim(),
+        winery: draft.winery.trim() || fields.winery,
+        country: draft.country.trim() || fields.country,
+        region: draft.region.trim() || fields.region,
+        type: draft.type.trim() || fields.type,
+        grape: draft.grape.trim() || fields.grape,
+        aging: draft.aging.trim() || fields.aging,
+        vintage: draft.vintage ?? fields.vintage,
+      },
+      undefined
+    );
+  });
+
   useEffect(() => {
     if (!open) return;
     const name = draft.name.trim();
     const base = pendingPriceRef.current;
     if (!base || !name || draft.price != null) return;
-    const timer = window.setTimeout(() => {
-      const fields = pendingPriceRef.current;
-      if (!fields || !draft.name.trim() || draft.price != null) return;
-      pendingPriceRef.current = null;
-      void lookupShelfPrice(
-        {
-          ...fields,
-          name: draft.name.trim(),
-          winery: draft.winery.trim() || fields.winery,
-          country: draft.country.trim() || fields.country,
-          region: draft.region.trim() || fields.region,
-          type: draft.type.trim() || fields.type,
-          grape: draft.grape.trim() || fields.grape,
-          aging: draft.aging.trim() || fields.aging,
-          vintage: draft.vintage ?? fields.vintage,
-        },
-        undefined
-      );
-    }, 800);
+    const timer = window.setTimeout(runPendingPriceLookup, 800);
     return () => window.clearTimeout(timer);
   }, [open, draft.name, draft.winery, draft.vintage, draft.price]);
 

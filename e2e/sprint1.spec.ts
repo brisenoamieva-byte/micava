@@ -23,11 +23,18 @@ test.describe("sprint 1 growth", () => {
   test("/registro shows the invite code as optional", async ({ page }) => {
     await page.goto("/registro?lang=es");
     const code = page.locator("#invite-code");
+
+    // CI builds without Supabase, so the form is replaced by the setup notice.
+    if ((await code.count()) === 0) {
+      await expect(
+        page.getByText(/Falta configurar Supabase|Supabase isn’t configured/)
+      ).toBeVisible();
+      return;
+    }
+
     await expect(code).toBeVisible();
     await expect(page.getByText("Código de invitación (opcional)")).toBeVisible();
-    await expect(
-      page.getByText(/Agrégalo \(opcional\)/)
-    ).toBeVisible();
+    await expect(page.getByText(/Agrégalo \(opcional\)/)).toBeVisible();
     expect(await code.evaluate((el) => (el as HTMLInputElement).required)).toBe(
       false
     );

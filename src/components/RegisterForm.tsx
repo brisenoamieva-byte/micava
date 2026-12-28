@@ -7,6 +7,7 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { AuthDivider, GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
+  inviteCodeProvided,
   inviteErrorMessage,
   normalizeInviteCode,
   PENDING_INVITE_COOKIE,
@@ -96,7 +97,9 @@ export function RegisterForm() {
     );
   }
 
-  async function validateInvite(raw: string): Promise<string | null> {
+  /** Empty is allowed. A typed code must be valid or signup stops. */
+  async function validateOptionalInvite(raw: string): Promise<string | null> {
+    if (!inviteCodeProvided(raw)) return "";
     const normalized = normalizeInviteCode(raw);
     if (normalized.length < 4) {
       setError(t("invite.errorInvalid"));
@@ -120,8 +123,18 @@ export function RegisterForm() {
 
   async function redeemAndEnsure(code: string) {
     const supabase = createClient();
-    await supabase.rpc("redeem_invite_code", { p_code: code });
-    await supabase.rpc("ensure_my_invite_code");
+    if (code) {
+      try {
+        await supabase.rpc("redeem_invite_code", { p_code: code });
+      } catch {
+        /* optional code — account creation already succeeded */
+      }
+    }
+    try {
+      await supabase.rpc("ensure_my_invite_code");
+    } catch {
+      /* personal code can be minted later from the cellar */
+    }
     document.cookie = `${PENDING_INVITE_COOKIE}=; path=/; max-age=0`;
   }
 
@@ -132,10 +145,10 @@ export function RegisterForm() {
     setLoading(true);
     trackSignupStarted("email");
     try {
-      const normalized = await validateInvite(inviteCode);
-      if (!normalized) return;
+      const normalized = await validateOptionalInvite(inviteCode);
+      if (normalized === null) return;
 
-      storePendingInvite(normalized);
+      if (normalized) storePendingInvite(normalized);
       const supabase = createClient();
       const { data, error: err } = await supabase.auth.signUp({
         email: email.trim(),
@@ -144,7 +157,7 @@ export function RegisterForm() {
           data: {
             display_name: displayName.trim() || undefined,
             bottle_pledge: bottlePledge,
-            invite_code: normalized,
+            ...(normalized ? { invite_code: normalized } : {}),
           },
           emailRedirectTo:
             typeof window !== "undefined"
@@ -194,7 +207,7 @@ export function RegisterForm() {
             htmlFor="invite-code"
             className="micro-label mb-1 block text-ink-soft"
           >
-            {t("invite.codeLabel")} *
+            {t("invite.codeLabel")}
           </label>
           <div className="flex items-stretch gap-2">
             <input
@@ -205,9 +218,7 @@ export function RegisterForm() {
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
-              required
               value={inviteCode}
-              onClick={() => void copyInviteCode()}
               onChange={(e) => {
                 setCodeFromLink(false);
                 setInviteCode(e.target.value.toUpperCase());
@@ -288,9 +299,9 @@ export function RegisterForm() {
         onBeforeOAuth={async () => {
           setError(null);
           trackSignupStarted("google");
-          const normalized = await validateInvite(inviteCode);
-          if (!normalized) return false;
-          storePendingInvite(normalized);
+          const normalized = await validateOptionalInvite(inviteCode);
+          if (normalized === null) return false;
+          if (normalized) storePendingInvite(normalized);
           return true;
         }}
       />

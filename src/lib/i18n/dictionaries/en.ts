@@ -43,7 +43,7 @@ export const en = {
   meta: {
     title: "Cavatale — Your cellar, with stories",
     description:
-      "Scan the label, ask for the story right away, and map your cellar. Invite-only, free in beta.",
+      "Scan the label, ask for the story right away, and map your cellar. Free in beta.",
   },
   landing: {
     myCellar: "My cellar",
@@ -68,10 +68,10 @@ export const en = {
     step3Title: "Map",
     step3Body:
       "When you want, pick unit and slot — or “below”. Always know where each bottle is.",
-    startFree: "I have an invite",
-    betaNote: "Invite-only club — built for collectors.",
+    startFree: "Start free",
+    betaNote: "Free during beta — built for collectors.",
     clarityNote:
-      "Enter with a friend’s code. Use it in the browser or install it on your phone. Free in beta.",
+      "Create your cellar in seconds. Use it in the browser or install it on your phone. Free in beta.",
     footerInstagram: "Instagram",
     footerContact: "Contact",
     footerTerms: "Terms",
@@ -91,7 +91,7 @@ export const en = {
     loginTitle: "Sign in",
     loginSubtitle: "Your cellar is waiting.",
     registerTitle: "Create my cellar",
-    registerSubtitle: "You need an invite code to join the club.",
+    registerSubtitle: "Create your cellar in seconds. No card needed.",
     recoverTitle: "Reset password",
     recoverSubtitle: "We’ll email you a link to choose a new one.",
     newPasswordTitle: "New password",
@@ -172,14 +172,15 @@ export const en = {
     whatsappHint:
       "The message includes the code and a link that fills it in. The other person doesn’t need to copy anything.",
     registerHint:
-      "Cavatale is invite-only. Paste the code a friend (or the founder) gave you.",
+      "Have an invite code? Add it (optional) — it unlocks your own code to invite friends.",
     registerHintPrefill:
       "Code ready from your invite link. Just finish creating your account.",
-    codeLabel: "Invite code",
+    codeLabel: "Invite code (optional)",
     codePlaceholder: "ABCDEF",
-    gateTitle: "A code to get in",
+    gateTitle: "Invite code",
     gateLead:
-      "You already have an account. Enter the code from whoever invited you to open your cellar.",
+      "If someone invited you, paste their code. It’s optional — your cellar is already open.",
+    skipGate: "Go to my cellar",
     redeemCta: "Join the club",
     redeeming: "Checking…",
     redeemFailed: "Couldn’t redeem the code",

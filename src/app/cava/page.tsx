@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
 import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -133,7 +132,6 @@ export default function CavaPage() {
   const t = useT();
   const { locale } = useLocale();
   const { priceOf, display } = useMoney();
-  const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [pickedId, setSelectedId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("lista");
@@ -227,34 +225,19 @@ export default function CavaPage() {
     }
   }
 
-  /** Soft invite gate: logged-in members without invited_at go redeem a code. */
+  /** Open club: mint the personal invite code without blocking the cellar. */
   useEffect(() => {
     if (!authReady) return;
     if (!user || !configured || !isSupabaseConfigured()) return;
-    let cancelled = false;
     void (async () => {
       try {
         const supabase = createClient();
-        const { data } = await supabase.rpc("my_invite_status");
-        if (cancelled) return;
-        const invited = Boolean(
-          data &&
-            typeof data === "object" &&
-            (data as { invited?: boolean }).invited
-        );
-        if (!invited) {
-          router.replace("/invitacion");
-          return;
-        }
-        void supabase.rpc("ensure_my_invite_code");
+        await supabase.rpc("ensure_my_invite_code");
       } catch {
-        /* RPC missing until migration — don’t lock users out */
+        /* optional — the cellar stays open */
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, user, configured, router]);
+  }, [authReady, user, configured]);
 
   useEffect(() => {
     if (!ready || mode !== "stats") return;

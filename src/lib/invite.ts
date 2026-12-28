@@ -5,6 +5,11 @@ export function normalizeInviteCode(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 }
 
+/** Blank or punctuation-only means the optional invite was left empty. */
+export function inviteCodeProvided(raw: string): boolean {
+  return normalizeInviteCode(raw).length > 0;
+}
+
 export function pendingInviteCookieOptions(secure: boolean) {
   return {
     path: "/",

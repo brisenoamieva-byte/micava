@@ -112,8 +112,8 @@ export default function InvitacionPage() {
             </button>
           </form>
           <p className="mt-6 text-center text-sm text-ink-soft">
-            <Link href="/" className="underline-offset-2 hover:underline">
-              {t("common.back")}
+            <Link href="/cava" className="underline-offset-2 hover:underline">
+              {t("invite.skipGate")}
             </Link>
           </p>
         </section>

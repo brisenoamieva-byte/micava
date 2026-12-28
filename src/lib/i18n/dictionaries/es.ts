@@ -33,7 +33,7 @@ export const es = {
   meta: {
     title: "Cavatale — Tu cava, con historias",
     description:
-      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Por invitación, gratis en beta.",
+      "Escanea la etiqueta, pide la historia al momento y organiza tu cava en un mapa. Gratis en beta.",
   },
   landing: {
     myCellar: "Mi cava",
@@ -58,10 +58,10 @@ export const es = {
     step3Title: "Mapa",
     step3Body:
       "Cuando quieras, elige mueble y hueco — o “abajo”. Sabes dónde está cada botella.",
-    startFree: "Tengo invitación",
-    betaNote: "Club por invitación — hecha para coleccionistas.",
+    startFree: "Empieza gratis",
+    betaNote: "Gratis en beta — hecho para coleccionistas.",
     clarityNote:
-      "Entrada con código de un amigo. Se usa en el navegador o se instala en el teléfono. Gratis en beta.",
+      "Crea tu cava en segundos. Úsala en el navegador o instálala en tu teléfono. Gratis en beta.",
     footerInstagram: "Instagram",
     footerContact: "Contacto",
     footerTerms: "Condiciones",
@@ -81,7 +81,7 @@ export const es = {
     loginTitle: "Entrar",
     loginSubtitle: "Tu cava te espera.",
     registerTitle: "Crear mi cava",
-    registerSubtitle: "Necesitas un código de invitación para entrar al club.",
+    registerSubtitle: "Crea tu cava en segundos. Sin tarjeta.",
     recoverTitle: "Recuperar contraseña",
     recoverSubtitle: "Te enviamos un enlace para elegir una nueva.",
     newPasswordTitle: "Nueva contraseña",
@@ -161,14 +161,15 @@ export const es = {
     whatsappHint:
       "El mensaje lleva el código y un enlace que lo rellena solo. Quien lo abra no tiene que copiar nada.",
     registerHint:
-      "Cavatale es por invitación. Pega el código que te dio un amigo (o el fundador).",
+      "¿Tienes código de invitación? Agrégalo (opcional) — te da tu propio código para invitar amigos.",
     registerHintPrefill:
       "Código listo desde el enlace de invitación. Solo completa tu cuenta.",
-    codeLabel: "Código de invitación",
+    codeLabel: "Código de invitación (opcional)",
     codePlaceholder: "ABCDEF",
-    gateTitle: "Un código para entrar",
+    gateTitle: "Código de invitación",
     gateLead:
-      "Ya tienes cuenta. Introduce el código de quien te invitó para abrir tu cava.",
+      "Si alguien te invitó, pega su código. Es opcional: tu cava ya está abierta.",
+    skipGate: "Ir a mi cava",
     redeemCta: "Entrar al club",
     redeeming: "Comprobando…",
     redeemFailed: "No se pudo canjear el código",

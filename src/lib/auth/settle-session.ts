@@ -40,8 +40,8 @@ export async function notifyIfNewSignup(supabase: AuthClient): Promise<void> {
 }
 
 /**
- * Invite redeem + where to send the user after a real sign-in.
- * Already-invited people go to `next`. New accounts without a code go to /invitacion.
+ * After sign-in, redeem a pending invite when there is one and make sure the
+ * member has a personal code. The club is open, so this never blocks `next`.
  */
 export async function pathAfterSession(
   supabase: AuthClient,
@@ -56,36 +56,10 @@ export async function pathAfterSession(
     } = await supabase.auth.getUser();
     if (!user) return next;
 
-    const { data: status } = await supabase.rpc("my_invite_status");
-    const invited = Boolean(
-      status &&
-        typeof status === "object" &&
-        (status as { invited?: boolean }).invited
-    );
-
-    if (invited) {
-      await supabase.rpc("ensure_my_invite_code");
-      return next;
-    }
-
     if (pending.length >= 4) {
-      const { data: redeemed } = await supabase.rpc("redeem_invite_code", {
-        p_code: pending,
-      });
-      const ok =
-        redeemed &&
-        typeof redeemed === "object" &&
-        (redeemed as { ok?: boolean }).ok;
-      if (ok) {
-        await supabase.rpc("ensure_my_invite_code");
-        return next;
-      }
-      return "/invitacion";
+      await supabase.rpc("redeem_invite_code", { p_code: pending });
     }
-
-    if (isRecentlyCreatedUser(user.created_at)) {
-      return "/invitacion";
-    }
+    await supabase.rpc("ensure_my_invite_code");
     return next;
   } catch {
     return next;

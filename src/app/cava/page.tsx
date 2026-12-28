@@ -35,6 +35,7 @@ import { uploadLabelImage } from "@/lib/label-image";
 import { uniqueWinesByIdentity } from "@/lib/analytics";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { track } from "@/lib/telemetry";
+import { clearTryPending, readTryPending } from "@/lib/try-demo";
 import { useLocalStorage, useLocationSearch } from "@/lib/use-browser-state";
 import type {
   DepartAction,
@@ -133,6 +134,7 @@ export default function CavaPage() {
   const { locale } = useLocale();
   const { priceOf, display } = useMoney();
   const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [tryPendingDismissed, setTryPendingDismissed] = useState(false);
   const [pickedId, setSelectedId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("lista");
   const [mode, setMode] = useState<AppMode>("cava");
@@ -1192,6 +1194,53 @@ export default function CavaPage() {
           <p className="sr-only" aria-live="polite">
             {t("cava.loading")}
           </p>
+        ) : null}
+
+        {ready && wines.length === 0 && !tryPendingDismissed && readTryPending() ? (
+          <div className="mb-4 rounded-[14px] border border-[rgba(110,31,44,0.2)] bg-[rgba(110,31,44,0.05)] px-4 py-3">
+            <p className="text-sm text-ink">
+              {t("try.pendingTitle", { name: readTryPending()?.identity.name ?? "" })}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-primary min-h-[44px] px-4 text-sm"
+                onClick={() => {
+                  const pending = readTryPending();
+                  clearTryPending();
+                  setTryPendingDismissed(true);
+                  if (!pending) return;
+                  openEncuentro({
+                    name: pending.identity.name,
+                    winery: pending.identity.winery,
+                    country: pending.identity.country,
+                    region: pending.identity.region,
+                    type: pending.identity.type,
+                    grape: pending.identity.grape,
+                    aging: pending.identity.aging,
+                    vintage: pending.identity.vintage,
+                    vivino: pending.research.kimiVivino,
+                    price: pending.research.kimiPrice,
+                    purchasePrice: null,
+                    cellarId: null,
+                    location: "",
+                  });
+                }}
+              >
+                {t("try.pendingAdd")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost min-h-[44px] px-4 text-sm"
+                onClick={() => {
+                  clearTryPending();
+                  setTryPendingDismissed(true);
+                }}
+              >
+                {t("try.pendingDismiss")}
+              </button>
+            </div>
+          </div>
         ) : null}
 
         {ready && wines.length > 0 ? (

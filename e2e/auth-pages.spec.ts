@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers";
 
-const PAGES = ["/login", "/registro", "/recuperar", "/privacidad", "/terminos"];
+const PAGES = ["/login", "/registro", "/try", "/recuperar", "/privacidad", "/terminos"];
 
 test.describe("public pages", () => {
   for (const path of PAGES) {

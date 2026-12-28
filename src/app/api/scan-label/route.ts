@@ -310,7 +310,7 @@ async function visionIdentify(
 }
 
 export async function POST(request: Request) {
-  const guard = await guardKimiApi(request);
+  const guard = await guardKimiApi(request, { allowTryDemo: true });
   if (!guard.ok) return guard.response;
 
   const llm = resolvePrimaryLlm();

@@ -241,7 +241,8 @@ export const MAX_SCAN_LABEL_IMAGES = 2;
 export async function fetchScanLabel(
   imageDataUrls: string | string[],
   signal?: AbortSignal,
-  locale?: string | null
+  locale?: string | null,
+  extraHeaders?: Record<string, string>
 ): Promise<{
   status: number;
   payload: ScanLabelApiSuccess & { error?: string };
@@ -261,7 +262,7 @@ export async function fetchScanLabel(
 
   const res = await fetch("/api/scan-label", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...extraHeaders },
     body: JSON.stringify({
       ...(urls.length === 1 ? { imageDataUrl: urls[0] } : {}),
       imageDataUrls: urls,

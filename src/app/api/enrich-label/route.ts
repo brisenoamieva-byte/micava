@@ -28,7 +28,7 @@ type Body = {
 };
 
 export async function POST(request: Request) {
-  const guard = await guardKimiApi(request);
+  const guard = await guardKimiApi(request, { allowTryDemo: true });
   if (!guard.ok) return guard.response;
 
   const apiKey = process.env.KIMI_API_KEY?.trim();

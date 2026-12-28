@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -52,7 +53,35 @@ export type ApiGuardResult = ApiGuardOk | ApiGuardFail;
  * Auth (when Supabase env is set) + soft rate limit for Kimi-backed routes.
  * Without Supabase config, allows the request (local demo) but still rate-limits by IP.
  */
-export async function guardKimiApi(request: Request): Promise<ApiGuardResult> {
+const TRY_HEADER = "x-cavatale-try";
+const TRY_IP_LIMIT = 3;
+
+export function tryIpHash(ip: string, salt = process.env.TRY_HASH_SALT || "cavatale"): string {
+  return createHash("sha256").update(ip + salt).digest("hex").slice(0, 16);
+}
+
+export function tryDailyCap(raw = process.env.TRY_DAILY_CAP): number {
+  const n = Number(raw || 300);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 300;
+}
+
+async function consumeTryQuota(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  hash: string,
+  limit: number
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("consume_try_quota", {
+    p_hash: hash,
+    p_limit: limit,
+  });
+  if (error) return false;
+  return data === true;
+}
+
+export async function guardKimiApi(
+  request: Request,
+  opts?: { allowTryDemo?: boolean }
+): Promise<ApiGuardResult> {
   let userId: string | null = null;
 
   if (isSupabaseConfigured()) {
@@ -62,15 +91,41 @@ export async function guardKimiApi(request: Request): Promise<ApiGuardResult> {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        return {
-          ok: false,
-          response: NextResponse.json(
-            { error: "Inicia sesión para usar esta función." },
-            { status: 401 }
-          ),
-        };
+        const tryDemo =
+          opts?.allowTryDemo === true &&
+          request.headers.get(TRY_HEADER) === "1";
+        if (!tryDemo) {
+          return {
+            ok: false,
+            response: NextResponse.json(
+              { error: "Inicia sesión para usar esta función." },
+              { status: 401 }
+            ),
+          };
+        }
+        const ipOk = await consumeTryQuota(
+          supabase,
+          tryIpHash(clientIp(request)),
+          TRY_IP_LIMIT
+        );
+        const globalOk =
+          ipOk &&
+          (await consumeTryQuota(supabase, "__global__", tryDailyCap()));
+        if (!ipOk || !globalOk) {
+          return {
+            ok: false,
+            response: NextResponse.json(
+              {
+                error:
+                  "Ya probaste Cavatale hoy. Crea tu cava gratis para seguir.",
+              },
+              { status: 429 }
+            ),
+          };
+        }
+      } else {
+        userId = user.id;
       }
-      userId = user.id;
     } catch {
       return {
         ok: false,

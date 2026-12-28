@@ -44,7 +44,7 @@ import { researchWineRetailPrice } from "@/lib/wine-price-research";
 import { researchWineMarketConsensus } from "@/lib/wine-consensus-research";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const KIMI_BASE = "https://api.moonshot.ai/v1";
 const KIMI_MODEL = process.env.KIMI_MODEL?.trim() || "kimi-k2.6";
@@ -1005,9 +1005,8 @@ export async function POST(request: Request) {
     maxStep: 0.3,
   });
 
-  // Prefer geo web-search price (always MXN for storage); keep model price only as fallback.
-  const kimiPrice =
-    priceLookup.priceMxn ?? finalized.research.kimiPrice ?? null;
+  // Only the geo web-search price. A story guess is not a retail price.
+  const kimiPrice = priceLookup.priceMxn ?? null;
   const kimiVivino =
     consensusLookup.vivino ??
     consensusLookup.score ??
@@ -1025,17 +1024,9 @@ export async function POST(request: Request) {
     kimiPrice,
     kimiPriceCurrency: kimiPrice != null ? "MXN" : null,
     kimiPriceSource:
-      kimiPrice != null
-        ? priceLookup.priceMxn != null
-          ? priceLookup.source ?? "research"
-          : "research"
-        : null,
+      kimiPrice != null ? priceLookup.source ?? "research" : null,
     kimiPriceConfidence:
-      kimiPrice != null
-        ? priceLookup.priceMxn != null
-          ? priceLookup.confidence ?? null
-          : finalized.research.kimiConfidence
-        : null,
+      kimiPrice != null ? priceLookup.confidence ?? null : null,
     kimiPriceNotes:
       kimiPrice != null && priceLookup.priceMxn != null
         ? priceLookup.notes ?? null

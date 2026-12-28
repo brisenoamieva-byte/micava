@@ -8,6 +8,7 @@ import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { UnsavedBottleFacts } from "@/components/UnsavedBottleFacts";
 import {
   DEMO_GRID_COLS,
   DEMO_GRID_ROWS,
@@ -132,11 +133,9 @@ export function TryExperience() {
               {research.kimiCuriosity ? (
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">{research.kimiCuriosity}</p>
               ) : null}
-              {research.kimiPairings?.length ? (
-                <p className="mt-2 text-sm text-ink-soft">
-                  {t("try.pairing")}: {research.kimiPairings.join(" · ")}
-                </p>
-              ) : null}
+              <div className="mt-3">
+                <UnsavedBottleFacts identity={identity} research={research} />
+              </div>
               <button
                 type="button"
                 className="btn btn-primary mt-4 min-h-[48px] w-full text-base"

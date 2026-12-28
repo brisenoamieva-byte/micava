@@ -57,7 +57,9 @@ export function CavataleRatingCard({
         {formatCavataleRating(rating)}
       </p>
       <p className="mt-1.5 text-xs text-ink-soft">
-        {rubric ?? t("wine.cavataleRubric")}
+        {parts?.market != null
+          ? rubric ?? t("wine.cavataleRubric")
+          : t("wine.cavataleRubricNoMarket")}
       </p>
 
       {rows ? (

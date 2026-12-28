@@ -132,6 +132,18 @@ export function buildWinePriceSearchQuery(
   wine: WinePriceIdentity,
   market: MarketGeo
 ): string {
+  if (market.isMexico) {
+    // A long catalog query ranks Vivino/USD pages. Mexico retail needs a short local query.
+    return [
+      wine.name,
+      wine.aging,
+      wine.vintage != null ? String(wine.vintage) : "",
+      "750 ml precio MXN",
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+  }
   return [
     wine.name,
     wine.winery,
@@ -148,14 +160,20 @@ export function buildWinePriceSearchQuery(
 
 function buildPriceSystem(market: MarketGeo): string {
   const mxRule = market.isMexico
-    ? `- priceMxn: entero MXN de menudeo típico / promedio razonable actual o reciente en México (no el mínimo de oferta rara).`
+    ? `- priceMxn: entero MXN de menudeo típico / promedio razonable actual o reciente en México (no el mínimo de oferta rara).
+- Usa SOLO precios en MXN de tiendas en México (Walmart, La Europea, Liverpool, Prissa, Chedraui, etc.).
+- NO conviertas un precio en USD/EUR de Vivino, Wine-Searcher o una tienda extranjera.
+- Si un anuncio muestra oferta y el precio anterior, el precio típico es el anterior cuando otros comercios están cerca de ese monto.
+- Si varios comercios coinciden, devuelve el precio típico de ese grupo, no el más alto ni una oferta.
+- Ignora 187 ml, magnum, packs y otra línea (Reserva, Gran Reserva, edición limitada).
+- Si los resultados no traen un precio MXN de ESTA botella de 750 ml, priceMxn null.`
     : `- Busca precio de menudeo típico / promedio en ${market.marketLabel} (${market.currency}).
 - priceLocal: monto en ${market.currency} (entero redondeado).
 - priceMxn: convierte priceLocal a MXN con tipo de cambio aproximado reciente; DEBE ser entero MXN.
 - Si solo encuentras USD/EUR u otra moneda, conviértelos a MXN en priceMxn y refleja la moneda original en currency/priceLocal cuando puedas.`;
 
   return `Eres un investigador de precios de vino para Cavatale.
-Debes USAR la búsqueda web ($web_search) para estimar el precio de menudeo típico de ESTA botella.
+Debes USAR la herramienta web_search para estimar el precio de menudeo típico de ESTA botella.
 Responde SOLO con JSON válido (sin markdown) con EXACTAMENTE:
 priceMxn, priceLocal, currency, confidence, notes.
 
@@ -190,7 +208,7 @@ Fuentes: Wine-Searcher, Vivino, wine.com, retailers EU/US/UK, tienda del product
 Devuelve el precio en la moneda ORIGINAL de la fuente (EUR, USD, GBP, etc.) — NO conviertas a MXN.`;
 
   return `Eres un verificador de precios de vino para Cavatale (solo precio, sin historia).
-Debes USAR $web_search. Responde SOLO con JSON válido (sin markdown):
+Debes USAR web_search. Responde SOLO con JSON válido (sin markdown):
 amount, currency, confidence, notes.
 
 ${marketBlock}
@@ -221,7 +239,7 @@ function buildPriceUser(wine: WinePriceIdentity, market: MarketGeo): string {
 - vintage: ${wine.vintage ?? ""}
 - consulta sugerida: ${query}
 
-Usa $web_search (preferible 1 búsqueda). Si el precio público es de otra crianza/línea/uva/añada, devuelve priceMxn null.
+Usa web_search (preferible 1 búsqueda). Si el precio público es de otra crianza/línea/uva/añada, devuelve priceMxn null.
 JSON con priceMxn rellenado SOLO cuando el match sea de esta variante.`;
 }
 
@@ -246,7 +264,7 @@ function buildVerifyPriceUser(
 - vintage: ${wine.vintage ?? ""}
 - consulta sugerida: ${query}
 
-Usa $web_search y devuelve JSON con amount + currency (moneda original, sin convertir).
+Usa web_search y devuelve JSON con amount + currency (moneda original, sin convertir).
 Si el hit es otra crianza/línea/uva/añada → amount null.`;
 }
 
@@ -401,6 +419,7 @@ async function researchWineRetailPriceOnce(options: {
     user: buildPriceUser(wine, market),
     maxRounds,
     maxTokens: 768,
+    searchQuery: buildWinePriceSearchQuery(wine, market),
   });
 
   if (!result.content) {
@@ -452,6 +471,7 @@ async function verifyWineRetailPriceOnce(options: {
     user: buildVerifyPriceUser(wine, market, pass),
     maxRounds,
     maxTokens: 512,
+    searchQuery: buildWinePriceSearchQuery(wine, searchMarket),
   });
 
   if (!result.content) {

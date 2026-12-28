@@ -22,7 +22,7 @@ const COUNTRY_PROMPT = wineCountriesForPrompt();
 
 function enrichSystemForMarket(market: MarketGeo): string {
   return `Eres un investigador de vinos para Cavatale (${market.marketLabel}).
-Debes USAR la búsqueda web ($web_search) para confirmar identidad, rating Vivino y precio de referencia en ${market.currency}.
+Debes USAR la herramienta web_search para confirmar identidad, rating Vivino y precio de referencia en ${market.currency}.
 Responde SOLO con JSON válido (sin markdown) con EXACTAMENTE:
 name, winery, country, region, type, grape, aging, vintage, vivino, price, confidence, notes.
 
@@ -149,7 +149,7 @@ export async function enrichWithWeb(
 - mercado: ${market.marketLabel} (${market.currency})
 - consulta sugerida: ${query}
 
-Usa $web_search (máximo 1–2 búsquedas: Vivino rating y/o precio ${market.searchPriceHint}) y devuelve el JSON final con vivino y price rellenados cuando existan datos públicos.`;
+Usa web_search (máximo 1–2 búsquedas: Vivino rating y/o precio ${market.searchPriceHint}) y devuelve el JSON final con vivino y price rellenados cuando existan datos públicos.`;
 
   const result = await kimiChatWithWebSearch({
     apiKey,
@@ -158,6 +158,7 @@ Usa $web_search (máximo 1–2 búsquedas: Vivino rating y/o precio ${market.sea
     user,
     maxRounds: ENRICH_MAX_ROUNDS,
     maxTokens: 1536,
+    searchQuery: query,
   });
 
   if (!result.content) return { fields: null, usage: result.usage };

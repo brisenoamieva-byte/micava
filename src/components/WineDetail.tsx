@@ -407,7 +407,7 @@ function WineDetailView({
     researchAbortRef.current?.abort();
     const abort = new AbortController();
     researchAbortRef.current = abort;
-    const timeoutId = window.setTimeout(() => abort.abort(), 55_000);
+    const timeoutId = window.setTimeout(() => abort.abort(), 110_000);
 
     const correctionFromSubmit = opts?.userCorrection?.trim()
       ? opts.userCorrection.trim()

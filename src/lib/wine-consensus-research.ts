@@ -108,7 +108,7 @@ export function stabilizeMarketScore(
 }
 
 function buildConsensusSystem(): string {
-  return `Eres un investigador de calificaciones públicas de vino. Usa $web_search.
+  return `Eres un investigador de calificaciones públicas de vino. Usa web_search.
 Busca SOLO el promedio comunitario Vivino (escala 1–5) y/o el score agregado Wine-Searcher (0–100) de ESTA botella exacta (línea + crianza + uva + cosecha).
 NO inventes números. Misma bodega ≠ misma botella.
 Devuelve SOLO JSON:
@@ -178,6 +178,16 @@ export async function researchWineMarketConsensus(options: {
     user: buildConsensusUser(wine),
     maxRounds: CONSENSUS_RESEARCH_MAX_ROUNDS,
     maxTokens: 512,
+    searchQuery: [
+      wine.name,
+      wine.winery,
+      wine.aging,
+      wine.grape,
+      wine.vintage != null ? String(wine.vintage) : "",
+      "Vivino rating Wine-Searcher",
+    ]
+      .filter(Boolean)
+      .join(" "),
   });
 
   if (!result.content) {

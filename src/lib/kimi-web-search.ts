@@ -1,6 +1,9 @@
 /**
- * Best-effort Kimi `$web_search` tool loop.
- * Official docs warn the builtin is being updated; callers should tolerate failure.
+ * Kimi web search for price, consensus, and label enrichment.
+ * Moonshot retired builtin `$web_search` on /v1/chat/completions.
+ * We search with POST /v1/tools/search, then ask the model for JSON once.
+ * This account is limited to a few chat requests per minute, so chat calls
+ * run one at a time.
  */
 
 import {
@@ -12,27 +15,13 @@ import {
 
 const KIMI_BASE = "https://api.moonshot.ai/v1";
 
-type KimiToolCall = {
-  id: string;
-  type?: string;
-  function?: { name?: string; arguments?: string };
-};
-
 type KimiMessage = {
   role: string;
   content?: string | null | unknown;
-  tool_calls?: KimiToolCall[];
-  tool_call_id?: string;
-  name?: string;
-};
-
-type KimiChoice = {
-  finish_reason?: string | null;
-  message?: KimiMessage;
 };
 
 type KimiChatResponse = {
-  choices?: KimiChoice[];
+  choices?: Array<{ message?: KimiMessage }>;
   error?: { message?: string };
   usage?: {
     prompt_tokens?: number;
@@ -41,37 +30,58 @@ type KimiChatResponse = {
   };
 };
 
-const WEB_SEARCH_TOOL = {
-  type: "builtin_function" as const,
-  function: { name: "$web_search" },
-};
+let chatQueue: Promise<void> = Promise.resolve();
+
+function enqueueChat<T>(task: () => Promise<T>): Promise<T> {
+  const run = chatQueue.then(task, task);
+  chatQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function publicSearchError(status: number, message: string | undefined): string {
+  if (status === 429 || /rate limit/i.test(message ?? "")) {
+    return "La búsqueda está saturada. Espera un momento.";
+  }
+  return "No se pudo completar la búsqueda.";
+}
 
 async function kimiRequest(
   apiKey: string,
-  model: string,
   body: Record<string, unknown>
 ): Promise<KimiChatResponse> {
-  const res = await fetch(`${KIMI_BASE}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
+  return enqueueChat(async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetch(`${KIMI_BASE}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      const rawText = await res.text();
+      let payload: KimiChatResponse;
+      try {
+        payload = JSON.parse(rawText) as KimiChatResponse;
+      } catch {
+        throw new Error("La respuesta no se pudo leer.");
+      }
+      if (res.ok) return payload;
+      if (res.status === 429 && attempt < 2) {
+        await sleep(21_000);
+        continue;
+      }
+      throw new Error(publicSearchError(res.status, payload.error?.message));
+    }
+    throw new Error("La búsqueda está saturada. Espera un momento.");
   });
-  const rawText = await res.text();
-  let payload: KimiChatResponse;
-  try {
-    payload = JSON.parse(rawText) as KimiChatResponse;
-  } catch {
-    throw new Error("La respuesta no se pudo leer.");
-  }
-  if (!res.ok) {
-    throw new Error(
-      "No se pudo completar la búsqueda."
-    );
-  }
-  return payload;
 }
 
 function messageText(message: KimiMessage | undefined): string | null {
@@ -79,6 +89,56 @@ function messageText(message: KimiMessage | undefined): string | null {
   const content =
     typeof message.content === "string" ? message.content.trim() : "";
   return content || null;
+}
+
+async function runWebSearch(apiKey: string, query: string): Promise<string> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`${KIMI_BASE}/tools/search`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text_query: query,
+        limit: 5,
+        timeout_seconds: 20,
+      }),
+    });
+    const rawText = await res.text();
+    if (res.status === 429 && attempt < 2) {
+      await sleep(21_000);
+      continue;
+    }
+    if (!res.ok) {
+      return JSON.stringify({
+        error: `search_failed_${res.status}`,
+        search_results: [],
+      });
+    }
+    try {
+      const payload = JSON.parse(rawText) as {
+        search_results?: Array<{
+          title?: string;
+          url?: string;
+          site_name?: string;
+          snippet?: string;
+          date?: string;
+        }>;
+      };
+      const results = (payload.search_results ?? []).slice(0, 5).map((hit) => ({
+        title: hit.title ?? "",
+        url: hit.url ?? "",
+        site: hit.site_name ?? "",
+        snippet: hit.snippet ?? "",
+        date: hit.date ?? "",
+      }));
+      return JSON.stringify({ search_results: results });
+    } catch {
+      return JSON.stringify({ error: "search_unreadable", search_results: [] });
+    }
+  }
+  return JSON.stringify({ error: "search_failed_429", search_results: [] });
 }
 
 export type KimiWebSearchResult = {
@@ -89,13 +149,8 @@ export type KimiWebSearchResult = {
 };
 
 /**
- * Runs a short chat with `$web_search` until the model returns final text.
- * Returns null content if search is unavailable or the loop fails.
- * Usage is summed across all rounds (including tool-call turns).
- *
- * Important: tool_calls consume a round. After tool results we may need another
- * round for the final answer — callers should set maxRounds >= searches + 1.
- * If the loop still ends on tool_calls, we force one final request without tools.
+ * Searches the web, then returns the model's final text.
+ * Callers pass searchQuery so the lookup stays tied to this bottle.
  */
 export async function kimiChatWithWebSearch(options: {
   apiKey: string;
@@ -104,112 +159,51 @@ export async function kimiChatWithWebSearch(options: {
   user: string;
   maxRounds?: number;
   maxTokens?: number;
+  /** Query used for the public web search behind this answer. */
+  searchQuery?: string;
 }): Promise<KimiWebSearchResult> {
   const {
     apiKey,
     model,
     system,
     user,
-    maxRounds = 3,
     maxTokens = 2048,
+    searchQuery,
   } = options;
 
-  const messages: KimiMessage[] = [
-    { role: "system", content: system },
-    { role: "user", content: user },
-  ];
-
+  const query = (searchQuery?.trim() || user).slice(0, 300);
   let usage: KimiTokenUsage | null = null;
-  let lastFinish: string | null = null;
 
   try {
-    for (let round = 0; round < maxRounds; round++) {
-      const payload = await kimiRequest(apiKey, model, {
-        model,
-        thinking: { type: "disabled" },
-        temperature: KIMI_API_TEMPERATURE,
-        max_tokens: maxTokens,
-        tools: [WEB_SEARCH_TOOL],
-        messages,
-      });
-      usage = addKimiUsage(usage, parseKimiUsage(payload));
+    const searchJson = await runWebSearch(apiKey, query);
+    const payload = await kimiRequest(apiKey, {
+      model,
+      thinking: { type: "disabled" },
+      temperature: KIMI_API_TEMPERATURE,
+      max_tokens: maxTokens,
+      messages: [
+        { role: "system", content: system },
+        {
+          role: "user",
+          content: `${user}
 
-      const choice = payload.choices?.[0];
-      const message = choice?.message;
-      if (!message) {
-        return {
-          content: null,
-          usage,
-          error: "La búsqueda no devolvió un resultado.",
-        };
-      }
+Resultados de búsqueda web para «${query}»:
+${searchJson}
 
-      const finish = choice.finish_reason ?? "";
-      lastFinish = finish;
-      if (finish === "tool_calls" && message.tool_calls?.length) {
-        messages.push(message);
-        for (const call of message.tool_calls) {
-          const name = call.function?.name ?? "";
-          let args: unknown = {};
-          try {
-            args = JSON.parse(call.function?.arguments || "{}");
-          } catch {
-            args = { raw: call.function?.arguments };
-          }
-          // Builtin: echo arguments; Moonshot executes the search server-side.
-          messages.push({
-            role: "tool",
-            tool_call_id: call.id,
-            name,
-            content: JSON.stringify(
-              name === "$web_search" ? args : { error: "unknown tool" }
-            ),
-          });
-        }
-        continue;
-      }
-
-      const content = messageText(message);
-      if (content) return { content, usage, error: null };
-      return {
-        content: null,
-        usage,
-        error: "La búsqueda se cerró sin un resultado.",
-      };
-    }
-
-    // Exhausted tool rounds while still mid-search — force a final JSON answer.
-    const lastRole = messages[messages.length - 1]?.role;
-    if (lastRole === "tool" || lastFinish === "tool_calls") {
-      messages.push({
-        role: "user",
-        content:
-          "Ya tienes los resultados de búsqueda. Responde AHORA solo con el JSON final pedido (sin más búsquedas ni markdown).",
-      });
-      const payload = await kimiRequest(apiKey, model, {
-        model,
-        thinking: { type: "disabled" },
-        temperature: KIMI_API_TEMPERATURE,
-        max_tokens: maxTokens,
-        messages,
-      });
-      usage = addKimiUsage(usage, parseKimiUsage(payload));
-      const content = messageText(payload.choices?.[0]?.message);
-      if (content) return { content, usage, error: null };
-      return {
-        content: null,
-        usage,
-        error: "La búsqueda no devolvió un resultado.",
-      };
-    }
+Usa solo estos resultados. Responde AHORA con el JSON final pedido. Si no alcanzan para un dato fiable, usa null. No inventes. Sin markdown.`,
+        },
+      ],
+    });
+    usage = addKimiUsage(usage, parseKimiUsage(payload));
+    const content = messageText(payload.choices?.[0]?.message);
+    if (content) return { content, usage, error: null };
+    return {
+      content: null,
+      usage,
+      error: "La búsqueda se cerró sin un resultado.",
+    };
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Error en la búsqueda.";
     return { content: null, usage, error: msg };
   }
-
-  return {
-    content: null,
-    usage,
-    error: `Búsqueda web agotó ${maxRounds} rondas sin respuesta final.`,
-  };
 }

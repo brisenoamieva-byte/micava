@@ -5,6 +5,7 @@ import { AiTheaterStatus } from "@/components/AiTheaterStatus";
 import { CavataleRatingCard } from "@/components/CavataleRatingCard";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { UnsavedBottleFacts } from "@/components/UnsavedBottleFacts";
 import {
   assessKimiStoryQuality,
   emptyKimiResearch,
@@ -218,7 +219,7 @@ function EncuentroSheet({
           setEnriching(true);
           const enrichTimeout = window.setTimeout(
             () => enrichAbort.abort(),
-            35_000
+            50_000
           );
           const baseFields = payload.fields;
           void (async () => {
@@ -315,7 +316,7 @@ function EncuentroSheet({
     researchAbortRef.current?.abort();
     const abort = new AbortController();
     researchAbortRef.current = abort;
-    const timeoutId = window.setTimeout(() => abort.abort(), 55_000);
+    const timeoutId = window.setTimeout(() => abort.abort(), 110_000);
 
     setKimiLoading(true);
     setError("");
@@ -766,12 +767,12 @@ function EncuentroSheet({
                       {research.kimiCuriosity}
                     </p>
                   ) : null}
+                  <UnsavedBottleFacts identity={identity} research={research} />
                   {research.cavataleRating != null ? (
                     <CavataleRatingCard
                       rating={research.cavataleRating}
                       parts={research.cavataleParts}
                       evidence={research.cavataleEvidence}
-                      rubric={t("scan.cavataleRubric")}
                     />
                   ) : null}
                   {thinHint ? (

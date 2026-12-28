@@ -362,6 +362,8 @@ export const en = {
     retellStory: "Refresh story",
     cavataleRubric:
       "Market consensus + craft, place, people, and table.",
+    cavataleRubricNoMarket:
+      "Craft, place, people, and table. No public market consensus yet.",
     cavataleFooter:
       "Market consensus + craft, place, people, and table.",
     cavataleBreakdown: {
@@ -441,6 +443,7 @@ export const en = {
     yourNote: "Your note",
     notePlaceholder: "Something you want to remember…",
     price: "Price",
+    priceUnconfirmed: "Reference price not confirmed",
     rating: "Cavatale",
     vintage: "Vintage",
     aging: "Aging",

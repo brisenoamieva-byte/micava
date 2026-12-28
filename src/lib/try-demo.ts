@@ -1,4 +1,5 @@
 import type { KimiResearch } from "@/lib/kimi-research";
+import { clientCountryCodeHint } from "@/lib/market-geo";
 import { fetchScanLabel, scanFieldsToDraftPatch } from "@/lib/scan-label";
 import type { EncounterDraft } from "@/lib/types";
 
@@ -72,6 +73,7 @@ export async function tryResearch(
   identity: EncounterDraft,
   locale: string
 ): Promise<KimiResearch> {
+  const countryCode = clientCountryCodeHint();
   const res = await fetch("/api/research-wine", {
     method: "POST",
     headers: TRY_HEADERS,
@@ -90,6 +92,7 @@ export async function tryResearch(
       cavataleRating: null,
       cavataleEvidence: null,
       locale,
+      ...(countryCode ? { countryCode } : {}),
     }),
   });
   const payload = (await res.json()) as {

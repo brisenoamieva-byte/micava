@@ -351,6 +351,8 @@ export const es = {
     retellStory: "Actualizar historia",
     cavataleRubric:
       "Consenso de mercado + oficio, lugar, gente y mesa.",
+    cavataleRubricNoMarket:
+      "Oficio, lugar, gente y mesa. Todavía no hay consenso de mercado.",
     cavataleFooter:
       "Consenso de mercado + oficio, lugar, gente y mesa.",
     cavataleBreakdown: {
@@ -430,6 +432,7 @@ export const es = {
     yourNote: "Tu nota",
     notePlaceholder: "Algo que quieras recordar…",
     price: "Precio",
+    priceUnconfirmed: "Precio de referencia sin confirmar",
     rating: "Cavatale",
     vintage: "Añada",
     aging: "Crianza",

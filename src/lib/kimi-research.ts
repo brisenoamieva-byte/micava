@@ -2,6 +2,7 @@ import { BOTTLE_TYPES } from "@/lib/bottle-types";
 import type { MatchConfidence, Wine } from "@/lib/types";
 import { normalizeCountry } from "@/lib/wine-countries";
 import { extractJsonObject } from "@/lib/scan-label";
+import { parseStorySources, type StorySource } from "@/lib/story-source-link";
 import {
   computeCavataleRatingFromParts,
   computePartsFromEvidence,
@@ -53,6 +54,8 @@ export type KimiResearch = {
   kimiPairings: string[] | null;
   /** One-line why these dishes fit. */
   kimiPairingNote: string | null;
+  /** Pages the story was written from. */
+  kimiSources?: StorySource[] | null;
   kimiCheckedAt: string | null;
   kimiConfidence: MatchConfidence | null;
   /**
@@ -191,6 +194,7 @@ export function withKimiDefaults<T extends Partial<Wine>>(
     kimiTalkHook: wine.kimiTalkHook ?? null,
     kimiPairings: wine.kimiPairings ?? null,
     kimiPairingNote: wine.kimiPairingNote ?? null,
+    kimiSources: wine.kimiSources ?? null,
     kimiCheckedAt: wine.kimiCheckedAt ?? null,
     kimiConfidence: wine.kimiConfidence ?? null,
     kimiUserNote: wine.kimiUserNote ?? null,
@@ -317,30 +321,37 @@ function asStringList(value: unknown): string[] | null {
   return null;
 }
 
-/** Persist pairings blob for text column. */
+/** Persist pairings (and the story's sources) as one blob in the text column. */
 export function serializeKimiPairings(
   dishes: string[] | null,
-  note: string | null
+  note: string | null,
+  sources?: StorySource[] | null
 ): string | null {
-  if (!dishes?.length && !note) return null;
+  if (!dishes?.length && !note && !sources?.length) return null;
   return JSON.stringify({
     dishes: dishes ?? [],
     note: note ?? "",
+    ...(sources?.length ? { sources } : {}),
   });
 }
 
 export function parseKimiPairingsBlob(
   raw: string | null | undefined
-): { dishes: string[] | null; note: string | null } {
-  if (!raw?.trim()) return { dishes: null, note: null };
+): { dishes: string[] | null; note: string | null; sources: StorySource[] | null } {
+  if (!raw?.trim()) return { dishes: null, note: null, sources: null };
   try {
-    const o = JSON.parse(raw) as { dishes?: unknown; note?: unknown };
+    const o = JSON.parse(raw) as {
+      dishes?: unknown;
+      note?: unknown;
+      sources?: unknown;
+    };
     return {
       dishes: asStringList(o.dishes),
       note: asString(o.note) || null,
+      sources: parseStorySources(o.sources),
     };
   } catch {
-    return { dishes: asStringList(raw), note: null };
+    return { dishes: asStringList(raw), note: null, sources: null };
   }
 }
 
@@ -516,6 +527,7 @@ export function mergeResearchIntoWine(wine: Wine, research: KimiResearch): Wine 
     kimiTalkHook: research.kimiTalkHook,
     kimiPairings: research.kimiPairings,
     kimiPairingNote: research.kimiPairingNote,
+    kimiSources: research.kimiSources ?? null,
     kimiCheckedAt: research.kimiCheckedAt,
     kimiConfidence: research.kimiConfidence,
     price:
@@ -752,7 +764,7 @@ export function assessKimiStoryQuality(
   research: Pick<
     KimiResearch,
     "kimiSummary" | "kimiCuriosity" | "kimiTalkHook" | "kimiConfidence"
-  >
+  > & { kimiSources?: KimiResearch["kimiSources"] }
 ): StoryQuality {
   const summary = research.kimiSummary?.trim() ?? "";
   const curiosity = research.kimiCuriosity?.trim() ?? "";
@@ -771,6 +783,9 @@ export function assessKimiStoryQuality(
 
   // Retry only for empty/catalog filler — not for "short but factual".
   const shouldRetry = missingCore || genericOpen || wineSpeak;
+
+  // A story checked against its sources may be short: it is still the good one.
+  if (research.kimiSources?.length) return { thin: shouldRetry, shouldRetry };
 
   const thin =
     shouldRetry ||

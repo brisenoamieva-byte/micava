@@ -141,6 +141,21 @@ async function runWebSearch(apiKey: string, query: string): Promise<string> {
   return JSON.stringify({ error: "search_failed_429", search_results: [] });
 }
 
+export type WebHit = { title: string; url: string; snippet: string };
+
+/** Search results as data. Null when the search failed, which is not "nothing found". */
+export async function searchWebHits(apiKey: string, query: string): Promise<WebHit[] | null> {
+  try {
+    const raw = JSON.parse(await runWebSearch(apiKey, query.trim().slice(0, 300))) as {
+      search_results: WebHit[];
+      error?: string;
+    };
+    return raw.error ? null : raw.search_results;
+  } catch {
+    return null;
+  }
+}
+
 export type KimiWebSearchResult = {
   content: string | null;
   usage: KimiTokenUsage | null;

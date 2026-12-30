@@ -281,6 +281,7 @@ function draftToWine(draft: WineDraft, id: string, existing?: Wine): Wine {
     kimiTalkHook: existing?.kimiTalkHook ?? null,
     kimiPairings: existing?.kimiPairings ?? null,
     kimiPairingNote: existing?.kimiPairingNote ?? null,
+    kimiSources: existing?.kimiSources ?? null,
     kimiCheckedAt: existing?.kimiCheckedAt ?? null,
     kimiConfidence: existing?.kimiConfidence ?? null,
     kimiUserNote: existing?.kimiUserNote ?? null,
@@ -378,6 +379,7 @@ function loadEncountersLocal(): Encounter[] {
       note: e.note ?? null,
       kimiPairings: e.kimiPairings ?? null,
       kimiPairingNote: e.kimiPairingNote ?? null,
+      kimiSources: e.kimiSources ?? null,
     }));
   } catch {
     return [];
@@ -1633,6 +1635,7 @@ export function CellarProvider({ children }: { children: ReactNode }) {
         kimiTalkHook: input.kimiTalkHook ?? null,
         kimiPairings: input.kimiPairings ?? null,
         kimiPairingNote: input.kimiPairingNote ?? null,
+        kimiSources: input.kimiSources ?? null,
         kimiCheckedAt: input.kimiCheckedAt ?? null,
         kimiConfidence: input.kimiConfidence ?? null,
         place: input.place?.trim() ? input.place.trim() : null,

@@ -62,6 +62,8 @@ export type Wine = {
   kimiPairings: string[] | null;
   /** Short note explaining the AI pairing thread. */
   kimiPairingNote: string | null;
+  /** Pages the story was written from. Empty on stories told before sources existed. */
+  kimiSources?: import("@/lib/story-source-link").StorySource[] | null;
   /** ISO timestamp of last Kimi research. */
   kimiCheckedAt: string | null;
   kimiConfidence: MatchConfidence | null;
@@ -196,6 +198,8 @@ export type Encounter = {
   kimiTalkHook: string | null;
   kimiPairings: string[] | null;
   kimiPairingNote: string | null;
+  /** Pages the story was written from. Empty on stories told before sources existed. */
+  kimiSources?: import("@/lib/story-source-link").StorySource[] | null;
   kimiCheckedAt: string | null;
   kimiConfidence: MatchConfidence | null;
   /** Unused in UI; kept nullable for DB compatibility. */

@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   gemini: vi.fn(),
   price: vi.fn(),
   consensus: vi.fn(),
+  sources: vi.fn(),
+  approve: true,
 }));
 
 vi.mock("@/lib/api-guard", () => ({
@@ -25,6 +27,10 @@ vi.mock("@/lib/wine-price-research", () => ({ researchWineRetailPrice: h.price }
 vi.mock("@/lib/wine-consensus-research", async (original) => ({
   ...(await original<typeof import("@/lib/wine-consensus-research")>()),
   researchWineMarketConsensus: h.consensus,
+}));
+vi.mock("@/lib/story-sources", async (original) => ({
+  ...(await original<typeof import("@/lib/story-sources")>()),
+  gatherStorySources: h.sources,
 }));
 vi.mock("@/lib/wine-library", async (original) => {
   const real = await original<typeof import("@/lib/wine-library")>();
@@ -61,6 +67,26 @@ const story = {
   confidence: "high",
 };
 
+const page = {
+  title: "Bodegas San Román",
+  url: "https://bodegasanroman.com/",
+  text: `${story.summary} ${story.curiosity} ${story.talkHook}`,
+};
+
+/** The answer of each kind of model call: evidence, story check, or story. */
+function answer(o: { userText: string }, told: Record<string, unknown> = story) {
+  if (o.userText.startsWith("Clasifica")) return { ratingEvidence: evidence };
+  if (!o.userText.startsWith("Verifica")) return told;
+  const n = (o.userText.split("## Frases")[1].match(/^\d+\. /gm) ?? []).length;
+  return {
+    checks: Array.from({ length: n }, (_, i) => ({
+      n: i + 1,
+      supported: h.approve,
+      quote: "Prima nació en 2003",
+    })),
+  };
+}
+
 async function research(over: Record<string, unknown> = {}) {
   const res = await POST(
     new Request("http://localhost/api/research-wine", {
@@ -87,7 +113,7 @@ async function research(over: Record<string, unknown> = {}) {
 }
 
 const storyCalls = () =>
-  h.gemini.mock.calls.filter(([o]) => !String(o.userText).startsWith("Clasifica")).length;
+  h.gemini.mock.calls.filter(([o]) => !/^(Clasifica|Verifica)/.test(String(o.userText))).length;
 
 beforeEach(() => {
   vi.stubEnv("KIMI_API_KEY", "k");
@@ -95,11 +121,11 @@ beforeEach(() => {
   h.store = memoryStore();
   h.userId = "user-1";
   h.gemini.mockReset().mockImplementation(async (o: { userText: string }) => ({
-    content: JSON.stringify(
-      o.userText.startsWith("Clasifica") ? { ratingEvidence: evidence } : story
-    ),
+    content: JSON.stringify(answer(o)),
     usage: null,
   }));
+  h.approve = true;
+  h.sources.mockReset().mockResolvedValue([page]);
   h.price.mockReset().mockResolvedValue({
     priceMxn: 689,
     priceLocal: 689,
@@ -159,17 +185,49 @@ describe("research-wine with the Library", () => {
     expect(own.research.cavataleRating).toBe(first.research.cavataleRating);
   });
 
-  it("does not share a thin story", async () => {
+  it("shows the pages a story came from, also to the second person", async () => {
+    const sources = [{ title: page.title, url: page.url }];
+    expect((await research()).research.kimiSources).toEqual(sources);
+    expect((await research()).research.kimiSources).toEqual(sources);
+  });
+
+  it("tells no story, and shares none, without sources", async () => {
+    h.sources.mockResolvedValue([]);
+    const out = await research();
+    expect(out.research.kimiSummary).toMatch(/preferimos no inventarla/);
+    expect(out.research.kimiCuriosity).toBeNull();
+    expect(out.research.kimiSources).toBeNull();
+    expect(out.research.kimiPairings).toEqual(story.pairings);
+    expect((await research()).library).toEqual({ score: true, price: true, story: false });
+  });
+
+  it("rewrites once, then tells no story the sources do not back", async () => {
+    h.approve = false;
+    const out = await research();
+    expect(storyCalls()).toBe(2);
+    expect(out.research.kimiSummary).toMatch(/preferimos no inventarla/);
+    expect((await research()).library?.story).toBe(false);
+  });
+
+  it("asks to try again when the search or the check fails", async () => {
+    const status = async () =>
+      (await POST(
+        new Request("http://localhost/api/research-wine", {
+          method: "POST",
+          body: JSON.stringify({ name: "Prima", winery: "San Román", locale: "es" }),
+        })
+      )).status;
+    h.sources.mockResolvedValue(null);
+    expect(await status()).toBe(503);
+
+    h.sources.mockResolvedValue([page]);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
     h.gemini.mockImplementation(async (o: { userText: string }) => ({
-      content: JSON.stringify(
-        o.userText.startsWith("Clasifica")
-          ? { ratingEvidence: evidence }
-          : { ...story, curiosity: "", talkHook: "" }
-      ),
+      content: o.userText.startsWith("Verifica") ? "" : JSON.stringify(answer(o)),
       usage: null,
     }));
-    await research();
-    expect((await research()).library).toEqual({ score: true, price: true, story: false });
+    expect(await status()).toBe(503);
+    vi.unstubAllGlobals();
   });
 
   it("refreshes the market from the Library too", async () => {

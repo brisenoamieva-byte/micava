@@ -511,6 +511,8 @@ export const en = {
     seeMoreBottle: "More about this bottle",
     seeLessBottle: "Hide details",
     retellQuiet: "Ask for another version",
+    sources: "Sources",
+    noSources: "This story has no sources and may contain mistakes.",
     addStepPhoto: "Photo",
     addStepPrice: "Price",
     addStepSlot: "Slot",

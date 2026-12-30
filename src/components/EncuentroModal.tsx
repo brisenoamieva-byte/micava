@@ -5,6 +5,7 @@ import { AiTheaterStatus } from "@/components/AiTheaterStatus";
 import { CavataleRatingCard } from "@/components/CavataleRatingCard";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { StorySources } from "@/components/StorySources";
 import { UnsavedBottleFacts } from "@/components/UnsavedBottleFacts";
 import {
   assessKimiStoryQuality,
@@ -366,7 +367,7 @@ function EncuentroSheet({
       setIdentity((prev) => fillIdentityFromStory(prev, payload.research));
       const quality = assessKimiStoryQuality(payload.research);
       const thin = Boolean(payload.thinStory) || quality.thin;
-      setThinHint(thin);
+      setThinHint(thin && Boolean(payload.research.kimiSources?.length));
       track("story_generated", { source: "encounter", thin });
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
@@ -485,6 +486,7 @@ function EncuentroSheet({
       kimiTalkHook: research.kimiTalkHook,
       kimiPairings: research.kimiPairings,
       kimiPairingNote: research.kimiPairingNote,
+      kimiSources: research.kimiSources ?? null,
       kimiCheckedAt: research.kimiCheckedAt,
       kimiConfidence: research.kimiConfidence,
       place: null,
@@ -767,6 +769,7 @@ function EncuentroSheet({
                       {research.kimiCuriosity}
                     </p>
                   ) : null}
+                  <StorySources sources={research.kimiSources} story={research.kimiSummary} />
                   <UnsavedBottleFacts identity={identity} research={research} />
                   {research.cavataleRating != null ? (
                     <CavataleRatingCard

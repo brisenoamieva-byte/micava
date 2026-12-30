@@ -15,6 +15,7 @@ import { formatCheckedAt } from "@/lib/rating-verify";
 import { formatCavataleRating, resolvePriceCurrency, typeAccent } from "@/lib/wines";
 import { useMoney } from "@/lib/money-provider";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
+import { StorySources } from "@/components/StorySources";
 import { computeDrinkWindow, drinkStatus } from "@/lib/drink-window";
 import { shareWineCard } from "@/lib/share-card";
 import {
@@ -492,7 +493,7 @@ function WineDetailView({
       }
       const thin =
         payload.thinStory === true || isThinKimiStory(research);
-      setThinStoryHint(thin);
+      setThinStoryHint(thin && Boolean(research.kimiSources?.length));
       track("story_generated", {
         source: "cellar",
         thin,
@@ -883,6 +884,7 @@ function WineDetailView({
                   </p>
                 </div>
               ) : null}
+              <StorySources sources={wine.kimiSources} story={wine.kimiSummary} />
               {!kimiLoading ? (
                 <button
                   type="button"

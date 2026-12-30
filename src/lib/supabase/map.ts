@@ -126,6 +126,7 @@ export function wineFromRow(row: WineRow): Wine {
       kimiTalkHook: row.kimi_talk_hook ?? null,
       kimiPairings: pairings.dishes,
       kimiPairingNote: pairings.note,
+      kimiSources: pairings.sources,
       kimiCheckedAt: row.kimi_checked_at ?? null,
       kimiConfidence: row.kimi_confidence as Wine["kimiConfidence"],
       kimiUserNote: row.kimi_user_note ?? null,
@@ -187,7 +188,8 @@ export function wineToRow(
     base.kimi_talk_hook = wine.kimiTalkHook;
     base.kimi_pairings = serializeKimiPairings(
       wine.kimiPairings,
-      wine.kimiPairingNote
+      wine.kimiPairingNote,
+      wine.kimiSources
     );
     base.kimi_checked_at = wine.kimiCheckedAt;
     base.kimi_confidence = wine.kimiConfidence;
@@ -331,6 +333,7 @@ export function encounterFromRow(row: EncounterRow): Encounter {
     kimiTalkHook: row.kimi_talk_hook ?? null,
     kimiPairings: pairings.dishes,
     kimiPairingNote: pairings.note,
+    kimiSources: pairings.sources,
     kimiCheckedAt: row.kimi_checked_at ?? null,
     kimiConfidence: row.kimi_confidence as Encounter["kimiConfidence"],
     note: row.note ?? null,
@@ -363,7 +366,8 @@ export function encounterToRow(
     kimi_talk_hook: entry.kimiTalkHook,
     kimi_pairings: serializeKimiPairings(
       entry.kimiPairings,
-      entry.kimiPairingNote
+      entry.kimiPairingNote,
+      entry.kimiSources
     ),
     kimi_checked_at: entry.kimiCheckedAt,
     kimi_confidence: entry.kimiConfidence,

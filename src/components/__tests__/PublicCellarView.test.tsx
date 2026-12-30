@@ -49,6 +49,7 @@ const wines = [
     cavatale_rating: 3.8,
     kimi_summary: "La granja número 414 de la Maremma.",
     kimi_talk_hook: "¿Por qué se llama 414?",
+    kimi_pairings: JSON.stringify({ dishes: [], sources: [{ title: "Podere 414", url: "https://podere414.it/" }] }),
   }),
 ];
 
@@ -70,15 +71,21 @@ describe("PublicCellarView", () => {
     );
   });
 
+  it("hides a story that has no sources", () => {
+    const { container } = show({ wines: [bottle({ kimi_summary: "La fundó un duque." })] });
+    expect(container.textContent).not.toContain("duque");
+  });
+
   it("invites a visitor once, starting with /try", () => {
     show();
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/try", "/registro?from=public&utm_source=public_cellar"]);
+    expect(hrefs).toEqual(["https://podere414.it/", "/try", "/registro?from=public&utm_source=public_cellar"]);
   });
 
   it("does not invite someone who already has an account", () => {
     show({ showSignupCta: false });
-    expect(screen.queryAllByRole("link")).toEqual([]);
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["https://podere414.it/"]);
   });
 
   it("lists two bottles of one wine as one line", () => {

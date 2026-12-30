@@ -8,6 +8,7 @@ import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { LabelPhotoCapture } from "@/components/LabelPhotoCapture";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { StorySources } from "@/components/StorySources";
 import { UnsavedBottleFacts } from "@/components/UnsavedBottleFacts";
 import {
   DEMO_GRID_COLS,
@@ -130,10 +131,16 @@ export function TryExperience() {
               {research.kimiTalkHook ? (
                 <p className="mt-3 text-base leading-relaxed text-ink">{research.kimiTalkHook}</p>
               ) : null}
+              {research.kimiSummary && !research.kimiTalkHook ? (
+                <p className="mt-3 text-base leading-relaxed text-ink">{research.kimiSummary}</p>
+              ) : null}
               {research.kimiCuriosity ? (
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">{research.kimiCuriosity}</p>
               ) : null}
-              <div className="mt-3">
+              <div className="mt-3 space-y-3">
+                {research.kimiSources?.length ? (
+                  <StorySources sources={research.kimiSources} />
+                ) : null}
                 <UnsavedBottleFacts identity={identity} research={research} />
               </div>
               <button

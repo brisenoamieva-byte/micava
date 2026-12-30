@@ -499,6 +499,8 @@ export const es = {
     seeMoreBottle: "Ver más de esta botella",
     seeLessBottle: "Ocultar detalles",
     retellQuiet: "Pedir otra versión",
+    sources: "Fuentes",
+    noSources: "Esta historia no tiene fuentes y puede tener errores.",
     addStepPhoto: "Foto",
     addStepPrice: "Precio",
     addStepSlot: "Hueco",

@@ -163,6 +163,7 @@ const SHARED_PROFILE_KEYS = [
   "kimiTalkHook",
   "kimiPairings",
   "kimiPairingNote",
+  "kimiSources",
   "kimiCheckedAt",
   "kimiConfidence",
   "kimiUserNote",
@@ -226,6 +227,8 @@ export function overlayBottleProfile(previous: Wine, incoming: Wine): Wine {
     kimiTalkHook: incoming.kimiTalkHook ?? previous.kimiTalkHook,
     kimiPairings: incoming.kimiPairings ?? previous.kimiPairings,
     kimiPairingNote: incoming.kimiPairingNote ?? previous.kimiPairingNote,
+    // Sources belong to their story: never credit one story with another's.
+    kimiSources: incoming.kimiSummary ? incoming.kimiSources ?? null : previous.kimiSources ?? null,
     kimiCheckedAt: incoming.kimiCheckedAt ?? previous.kimiCheckedAt,
     kimiConfidence: incoming.kimiConfidence ?? previous.kimiConfidence,
     kimiUserNote: incoming.kimiUserNote ?? previous.kimiUserNote,

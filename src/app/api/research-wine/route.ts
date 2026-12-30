@@ -50,6 +50,16 @@ import {
   type WineConsensusResult,
 } from "@/lib/wine-consensus-research";
 import {
+  STORY_CHECK_SCHEMA,
+  buildSourcesPrompt,
+  gatherStorySources,
+  isUnreadable,
+  keepSupported,
+  noSourcesStory,
+  rewritePrompt,
+  storyWeight,
+} from "@/lib/story-sources";
+import {
   openLibrary,
   type LibraryScore,
   type OpenLibrary,
@@ -526,6 +536,52 @@ async function callStoryLlm(
   return { ok: true, content, usage };
 }
 
+/** One plain JSON question, for checking the story against its sources. */
+async function askJson(
+  llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
+  system: string,
+  userText: string
+): Promise<{ content: string | null; usage: KimiTokenUsage | null }> {
+  try {
+    if (llm.provider === "gemini") {
+      return await geminiGenerateJson({
+        apiKey: llm.apiKey,
+        model: llm.model,
+        system,
+        userText,
+        maxTokens: 4096,
+        temperature: 0,
+        responseSchema: STORY_CHECK_SCHEMA,
+      });
+    }
+    const res = await fetch(`${KIMI_BASE}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${llm.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: llm.model || KIMI_MODEL,
+        thinking: { type: "disabled" },
+        temperature: KIMI_API_TEMPERATURE,
+        response_format: { type: "json_object" },
+        max_tokens: 4096,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: userText },
+        ],
+      }),
+    });
+    const payload = (await res.json()) as KimiChatResponse;
+    const content = res.ok ? payload.choices?.[0]?.message?.content?.trim() : null;
+    return { content: content || null, usage: parseKimiUsage(payload) };
+  } catch {
+    return { content: null, usage: null };
+  }
+}
+
+type KimiStory = Omit<KimiResearch, "kimiCheckedAt">;
+
 type OfficialScore = {
   rating: number | null;
   parts: CavataleRatingParts | null;
@@ -623,9 +679,9 @@ export async function POST(request: Request) {
   const savedScore = library?.fresh("score")?.data ?? null;
   const savedPrice = library?.fresh("price", priceVariant) ?? null;
   // An owner's correction makes the story personal; score and price stay shared.
-  const savedStory = correctionNote
-    ? null
-    : (library?.fresh("story", storyVariant)?.data ?? null);
+  // Stories saved before sources existed are written again.
+  const sharedStory = library?.fresh("story", storyVariant)?.data ?? null;
+  const savedStory = !correctionNote && sharedStory?.kimiSources?.length ? sharedStory : null;
 
   const ownIdentity = wineIdentityForResearch({
     name,
@@ -884,14 +940,26 @@ export async function POST(request: Request) {
     });
   }
 
+  // The story is written from pages about this winery, never from memory.
+  const sourcesReady = savedStory
+    ? Promise.resolve([])
+    : gatherStorySources({ apiKey: kimiKeyForPrice, wine: wineForPrice });
   const [first, priceLookup, evidencePass, consensusLookup] = await Promise.all([
     savedStory
       ? ({ ok: true, content: "", usage: null } as const)
-      : callStoryLlm(llm, userPrompt, locale, marketBlock),
+      : sourcesReady.then((pages) =>
+          pages
+            ? callStoryLlm(llm, userPrompt + buildSourcesPrompt(pages), locale, marketBlock)
+            : ({ ok: false, status: 503, error: "busy", usage: null } as const)
+        ),
     lookUpPrice(),
     lookUpEvidence(),
     lookUpConsensus(),
   ]);
+
+  const foundPages = await sourcesReady;
+  const pages = foundPages ?? [];
+  const storyPrompt = userPrompt + buildSourcesPrompt(pages);
 
   /** Keep provider spend separate so the usage hint can split Kimi vs Gemini. */
   let primaryStoryUsage: KimiTokenUsage | null = first.usage;
@@ -953,14 +1021,14 @@ export async function POST(request: Request) {
 
   // Gemini capacity spikes should not kill Contar historia — fall back to Kimi.
   let storyCall: Awaited<ReturnType<typeof callStoryLlm>> = first;
-  if (!storyCall.ok && llm.provider === "gemini") {
+  if (!storyCall.ok && foundPages && llm.provider === "gemini") {
     const kimi = resolveKimiFallback();
     if (kimi) {
       console.warn("[research-wine] story Gemini failed; trying Kimi", {
         wine: name,
         error: storyCall.error,
       });
-      const kimiOut = await callStoryLlm(kimi, userPrompt, locale, marketBlock);
+      const kimiOut = await callStoryLlm(kimi, storyPrompt, locale, marketBlock);
       fallbackStoryUsage = addKimiUsage(fallbackStoryUsage, kimiOut.usage);
       if (kimiOut.ok) {
         storyCall = kimiOut;
@@ -975,6 +1043,21 @@ export async function POST(request: Request) {
       }
     }
   }
+
+  // A failed search or check is not "no sources": ask to try again instead.
+  const storyBusy = async () => {
+    await flushUsageMeters();
+    return NextResponse.json(
+      {
+        error:
+          locale === "en"
+            ? "The story can't be told right now. Try again in a moment."
+            : "No se pudo contar la historia ahora. Reintenta en un momento.",
+      },
+      { status: 503 }
+    );
+  };
+  if (!foundPages) return storyBusy();
 
   if (!storyCall.ok) {
     await flushUsageMeters();
@@ -1008,7 +1091,7 @@ export async function POST(request: Request) {
   } catch (firstParseError) {
     // Gemini Flash sometimes emits invalid JSON; one constrained retry, then Kimi.
     const retryPrompt =
-      userPrompt +
+      storyPrompt +
       `\n\nIMPORTANTE: Tu JSON anterior era inválido. Responde SOLO con un único objeto JSON válido. En summary/curiosity/talkHook NO uses comillas dobles internas ni saltos de línea; usa frases cortas. No inventes personas ni parentescos.`;
 
     let lastDetail = storyContent;
@@ -1124,7 +1207,56 @@ export async function POST(request: Request) {
   const kimiPrice = shownPrice.priceMxn;
 
   let story = finalized.research;
-  if (library && !savedStory && !correctionNote && !finalized.thinStory) {
+  let thinStory = finalized.thinStory;
+  if (!savedStory) {
+    const check = (draft: KimiStory) =>
+      keepSupported({
+        story: draft,
+        wine: wineForPrice,
+        pages,
+        ask: async (system, user) => {
+          const out = await askJson(llm, system, user);
+          primaryStoryUsage = addKimiUsage(primaryStoryUsage, out.usage);
+          const kimi = out.content || llm.provider === "kimi" ? null : resolveKimiFallback();
+          if (!kimi) return out.content;
+          const second = await askJson(kimi, system, user);
+          fallbackStoryUsage = addKimiUsage(fallbackStoryUsage, second.usage);
+          return second.content;
+        },
+      });
+    let checked = pages.length > 0 ? await check(story) : null;
+    // Too little survived: one plainer rewrite, and the fuller of the two stays.
+    if (pages.length > 0 && storyWeight(checked, locale) < 4) {
+      const plainer = storyPrompt + rewritePrompt(story, checked);
+      let again = await callStoryLlm(llm, plainer, locale, marketBlock);
+      primaryStoryUsage = addKimiUsage(primaryStoryUsage, again.usage);
+      const kimi = again.ok || llm.provider === "kimi" ? null : resolveKimiFallback();
+      if (kimi) {
+        again = await callStoryLlm(kimi, plainer, locale, marketBlock);
+        fallbackStoryUsage = addKimiUsage(fallbackStoryUsage, again.usage);
+      }
+      try {
+        if (again.ok) {
+          const draft = finalizeResearch(again.content, { winery: storyWinery }).research;
+          const second = await check(draft);
+          if (!checked || storyWeight(second, locale) > storyWeight(checked, locale)) checked = second;
+        }
+      } catch {
+        /* unreadable rewrite: the first version stands */
+      }
+    }
+    if (pages.length > 0 && (!checked || isUnreadable(checked, locale))) return storyBusy();
+    // No sources, or nothing in the story survived the check: say so.
+    const sourced = Boolean(checked?.kimiSummary);
+    story = {
+      ...story,
+      ...(sourced ? checked : noSourcesStory(locale)),
+      kimiSources: sourced ? pages.map(({ title, url }) => ({ title, url })) : null,
+      kimiConfidence: sourced ? story.kimiConfidence : "uncertain",
+    };
+    thinStory = assessKimiStoryQuality(story).thin;
+  }
+  if (library && !savedStory && !correctionNote && !thinStory && story.kimiSources) {
     story = await library.save("story", story, storyVariant);
   }
   const kimiVivino =
@@ -1151,7 +1283,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     research,
     ...libraryInfo,
-    thinStory: finalized.thinStory,
+    thinStory,
     ratingLocked: false,
     provider: llm.provider,
     market: {

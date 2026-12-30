@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CountryFlag } from "@/components/CountryFlag";
 import { DrinkWindowBadge } from "@/components/DrinkWindowBadge";
+import { StorySources } from "@/components/StorySources";
 import { wineIdentityKey } from "@/lib/analytics";
 import { useLocale, useT, wineTypeLabel } from "@/lib/i18n";
+import { parseKimiPairingsBlob } from "@/lib/kimi-research";
 import type { NetworkProfile, PublicWine } from "@/lib/network";
 import { publicWineToRankable } from "@/lib/network";
 import { formatOpenTonightWhy, rankOpenTonight } from "@/lib/open-tonight";
@@ -113,9 +115,14 @@ export function PublicCellarView({ profile, wines, showSignupCta = false }: Prop
     };
   }, [wines]);
 
+  // Visitors only read stories that say where they come from.
   const stories = useMemo(
     () =>
-      toRows(wines.filter((w) => w.kimi_summary?.trim()))
+      toRows(
+        wines.filter(
+          (w) => w.kimi_summary?.trim() && parseKimiPairingsBlob(w.kimi_pairings).sources
+        )
+      )
         .map((r) => r.wine)
         .sort(sortByRating)
         .slice(0, 3),
@@ -208,6 +215,9 @@ export function PublicCellarView({ profile, wines, showSignupCta = false }: Prop
             </h3>
             <WineLine wine={lead} withName={Boolean(lead.kimi_talk_hook?.trim())} />
             <p className="mt-3 text-base leading-relaxed text-ink">{lead.kimi_summary}</p>
+            <div className="mt-3">
+              <StorySources sources={parseKimiPairingsBlob(lead.kimi_pairings).sources} />
+            </div>
           </article>
           {moreStories.length > 0 ? (
             <ul className="mt-5 divide-y divide-[var(--line)] border-t border-[var(--line)]">

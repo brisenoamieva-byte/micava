@@ -278,6 +278,7 @@ export function publicWineToRankable(w: PublicWine): Wine {
     kimiTalkHook: w.kimi_talk_hook ?? null,
     kimiPairings: pairings.dishes,
     kimiPairingNote: pairings.note,
+    kimiSources: pairings.sources,
     kimiCheckedAt: null,
     kimiConfidence: null,
     kimiUserNote: null,

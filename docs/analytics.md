@@ -34,7 +34,7 @@ Embudo: **visita → registro → primera historia → compartir → invitar**, 
 | Evento | Dónde | Props |
 | --- | --- | --- |
 | `landing_view` | Landing (`src/app/page.tsx`) al montar | — |
-| `cta_clicked` | Landing y páginas de vino (`/w/...`) | `cta`: `primary` \| `signin` \| `invite` \| `try`; `position`: `header` \| `hero` \| `how` \| `public_page`; `loggedIn` (solo landing) |
+| `cta_clicked` | Landing, páginas de vino (`/w/...`) y cavas públicas (`/u/...`) | `cta`: `primary` \| `signin` \| `invite` \| `try`; `position`: `header` \| `hero` \| `how` \| `public_page` \| `public_cellar`; `loggedIn` (solo landing) |
 | `signup_started` | `RegisterForm`, primer envío o primer clic en Google | `method`: `email` \| `google` |
 | `signup_completed` | `RegisterForm` (email); `TelemetryBoot` al volver de Google | `method`; `pending` (email sin confirmar) |
 | `login_completed` | `LoginForm` (email); `TelemetryBoot` al volver de Google | `method` |
@@ -45,7 +45,7 @@ Embudo: **visita → registro → primera historia → compartir → invitar**, 
 | `wine_added` | `/cava` | `source`: `scan` \| `manual` \| `import`; `count` |
 | `share_clicked` | `WineDetail`, `EncuentroModal`, `ShareCavaModal` | `kind`: `full` \| `mesa` \| `cellar` \| `card`; `source` / `channel` |
 | `invite_link_copied` | `InviteClubCard` | `channel`: `copy` \| `whatsapp` |
-| `public_cellar_viewed` | `PublicCellarView` al montar | `context`: `standalone` \| `directory`; `guest` |
+| `public_cellar_viewed` | `PublicCellarView` al montar | `context`: `standalone`; `guest` |
 | `install_prompt_shown` | `InstallAppHint` | `platform`: `android` \| `ios` |
 | `pwa_installed` | `PwaRegister` (`appinstalled`) | — |
 | `try_opened` | `/try` al montar | — |

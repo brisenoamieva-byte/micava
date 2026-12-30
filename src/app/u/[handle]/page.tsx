@@ -185,8 +185,6 @@ export default async function PublicHandlePage({ params }: PageProps) {
         <PublicCellarView
           profile={profile}
           wines={wines}
-          backHref="/"
-          backLabel="← Cavatale"
           showSignupCta={showSignupCta}
         />
       </div>

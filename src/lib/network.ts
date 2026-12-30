@@ -237,16 +237,6 @@ export async function listPublicCellarWines(
   throw new Error(withStories.error.message);
 }
 
-export function placeLabel(p: {
-  country?: string | null;
-  city?: string | null;
-}): string {
-  const city = p.city?.trim();
-  const country = p.country?.trim();
-  if (city && country) return `${city}, ${country}`;
-  return city || country || "Sin ubicación";
-}
-
 /** Map a public wine into a Wine-shaped object for Abrir hoy / drink-window. */
 export function publicWineToRankable(w: PublicWine): Wine {
   const pairings = parseKimiPairingsBlob(w.kimi_pairings);

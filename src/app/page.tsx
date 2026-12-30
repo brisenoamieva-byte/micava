@@ -214,6 +214,9 @@ export default function HomePage() {
             <div className="sm:hidden">
               <CurrencySwitcher />
             </div>
+            <Link href="/w" className="underline-offset-2 hover:text-ink hover:underline">
+              {t("landing.footerStories")}
+            </Link>
             <a
               href={INSTAGRAM_URL}
               target="_blank"

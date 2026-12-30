@@ -1,28 +1,103 @@
-/* Cavatale — minimal service worker for installability + local notifications */
-const CACHE = "cavatale-shell-v6";
+/* Cavatale — service worker: install, offline fallback, local notifications.
+ *
+ * What it stores, on purpose:
+ * - /offline (static) and its files, so there is always something to show.
+ * - /cava, the empty app shell. Bottles are loaded by the client, not in the HTML.
+ * - /_next/static files, which are public and never change under the same name.
+ * No other page is stored: URLs can carry sign-in codes and pages can be personal.
+ */
+const VERSION = "v7";
+const SHELL = `cavatale-shell-${VERSION}`;
+const STATIC = `cavatale-static-${VERSION}`;
+const OFFLINE_URL = "/offline";
+const APP_SHELL = "/cava";
+const MAX_STATIC = 160;
 const PRECACHE = [
-  "/",
-  "/cava",
-  "/login",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/apple-touch-icon.png",
   "/brand/cavatale-mark.png",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+/** A page without its scripts breaks when it opens, so they are kept together. */
+async function storeAssets(cache, html) {
+  const urls = new Set(html.match(/\/_next\/static\/[^"'\\\s)]+\.(?:css|js)/g) || []);
+  await Promise.all(
+    [...urls].map(async (url) => {
+      if (!(await caches.match(url))) await cache.add(url);
+    })
   );
+}
+
+async function precache() {
+  const shell = await caches.open(SHELL);
+  await shell.addAll(PRECACHE);
+
+  const res = await fetch(OFFLINE_URL, { cache: "reload" });
+  if (!res.ok) throw new Error("offline page unavailable");
+  const html = await res.clone().text();
+  await shell.put(OFFLINE_URL, res);
+
+  // In the shell cache, which is never trimmed.
+  await storeAssets(shell, html);
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== SHELL && k !== STATIC).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
 });
+
+/** Scripts first: the shell is only replaced once it can really open offline. */
+async function storeAppShell(res) {
+  const html = await res.clone().text();
+  await storeAssets(await caches.open(STATIC), html);
+  await (await caches.open(SHELL)).put(APP_SHELL, res);
+}
+
+async function handleNavigation(event, url) {
+  const req = event.request;
+  const isApp = url.pathname === APP_SHELL;
+  try {
+    const res = await fetch(req);
+    // A redirected answer is the login page, not the app.
+    if (isApp && res.ok && !res.redirected && res.type === "basic") {
+      event.waitUntil(storeAppShell(res.clone()).catch(() => {}));
+    }
+    return res;
+  } catch {
+    const shell = await caches.open(SHELL);
+    const hit = (isApp && (await shell.match(APP_SHELL))) || (await shell.match(OFFLINE_URL));
+    return hit || Response.error();
+  }
+}
+
+async function handleStatic(req) {
+  const hit = await caches.match(req);
+  if (hit) return hit;
+  const cache = await caches.open(STATIC);
+  const res = await fetch(req);
+  if (res.ok) {
+    const copy = res.clone();
+    void cache
+      .put(req, copy)
+      .then(() => cache.keys())
+      .then((keys) =>
+        Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_STATIC)).map((k) => cache.delete(k)))
+      )
+      .catch(() => {});
+  }
+  return res;
+}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
@@ -30,18 +105,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for app pages; cache fallback when offline
-  if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          void caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/")))
-    );
+  if (req.mode === "navigate") {
+    event.respondWith(handleNavigation(event, url));
     return;
+  }
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(handleStatic(req));
   }
 });
 

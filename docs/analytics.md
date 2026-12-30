@@ -34,7 +34,7 @@ Embudo: **visita → registro → primera historia → compartir → invitar**, 
 | Evento | Dónde | Props |
 | --- | --- | --- |
 | `landing_view` | Landing (`src/app/page.tsx`) al montar | — |
-| `cta_clicked` | Landing | `cta`: `primary` \| `signin` \| `invite`; `position`: `header` \| `hero` \| `how`; `loggedIn` |
+| `cta_clicked` | Landing y páginas de vino (`/w/...`) | `cta`: `primary` \| `signin` \| `invite` \| `try`; `position`: `header` \| `hero` \| `how` \| `public_page`; `loggedIn` (solo landing) |
 | `signup_started` | `RegisterForm`, primer envío o primer clic en Google | `method`: `email` \| `google` |
 | `signup_completed` | `RegisterForm` (email); `TelemetryBoot` al volver de Google | `method`; `pending` (email sin confirmar) |
 | `login_completed` | `LoginForm` (email); `TelemetryBoot` al volver de Google | `method` |

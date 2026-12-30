@@ -13,6 +13,7 @@ import {
   parseCavataleRatingEvidenceEnumsOnly,
   type CavataleEvidenceParsed,
   type CavataleRatingEvidence,
+  type CavataleRatingParts,
 } from "@/lib/cavatale-rating";
 import {
   geminiGenerateJson,
@@ -40,8 +41,19 @@ import {
   type KimiTokenUsage,
 } from "@/lib/kimi-usage";
 import { resolveMarketGeoFromRequest } from "@/lib/market-geo";
-import { researchWineRetailPrice } from "@/lib/wine-price-research";
-import { researchWineMarketConsensus } from "@/lib/wine-consensus-research";
+import {
+  researchWineRetailPrice,
+  type WinePriceResearchResult,
+} from "@/lib/wine-price-research";
+import {
+  researchWineMarketConsensus,
+  type WineConsensusResult,
+} from "@/lib/wine-consensus-research";
+import {
+  openLibrary,
+  type LibraryScore,
+  type OpenLibrary,
+} from "@/lib/wine-library";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -514,6 +526,50 @@ async function callStoryLlm(
   return { ok: true, content, usage };
 }
 
+type OfficialScore = {
+  rating: number | null;
+  parts: CavataleRatingParts | null;
+  evidence: CavataleRatingEvidence | null;
+  vivino: number | null;
+};
+
+/** The score everyone sees for this wine: the saved one, or this one once saved. */
+async function shareScore(
+  library: OpenLibrary | null,
+  saved: LibraryScore | null,
+  next: Omit<OfficialScore, "vivino"> & { consensus: WineConsensusResult }
+): Promise<OfficialScore> {
+  if (saved) return saved;
+  const { rating, parts, evidence, consensus } = next;
+  const own = { rating, parts, evidence, vivino: consensus.vivino };
+  // A failed search says nothing about the wine, so it is not worth keeping.
+  const answered = consensus.score != null || consensus.matchKind != null;
+  if (!library || !answered || rating == null || !parts || !evidence) return own;
+  return library.save("score", {
+    rating,
+    parts,
+    evidence,
+    vivino: consensus.vivino,
+    wineSearcher100: consensus.wineSearcher100,
+    source: consensus.source,
+    confidence: consensus.confidence,
+    matchKind: consensus.matchKind,
+  });
+}
+
+async function sharePrice(
+  library: OpenLibrary | null,
+  country: string,
+  saved: boolean,
+  found: WinePriceResearchResult
+) {
+  const { priceMxn, source, confidence, notes } = found;
+  if (!library || saved || priceMxn == null) {
+    return { priceMxn, source, confidence, notes };
+  }
+  return library.save("price", { priceMxn, source, confidence, notes }, country);
+}
+
 export async function POST(request: Request) {
   const guard = await guardKimiApi(request, { allowTryDemo: true });
   if (!guard.ok) return guard.response;
@@ -549,7 +605,29 @@ export async function POST(request: Request) {
     correctionNote = checked.note;
   }
 
-  const identity = wineIdentityForResearch({
+  const mode = resolveMode(body.mode);
+  const refreshMode =
+    body.refreshMode === "market" ? "market" : ("full" as const);
+  const locale = resolveLocale(body.locale);
+  const market = resolveMarketGeoFromRequest(
+    request,
+    body.countryCode ?? body.marketCountry ?? null
+  );
+
+  // Shared record for this wine. Anonymous visitors read it but never write it.
+  const library = await openLibrary(body, {
+    canWrite: guard.userId != null || process.env.NODE_ENV === "development",
+  });
+  const priceVariant = market.countryCode;
+  const storyVariant = [locale, market.countryCode, mode].join(":");
+  const savedScore = library?.fresh("score")?.data ?? null;
+  const savedPrice = library?.fresh("price", priceVariant) ?? null;
+  // An owner's correction makes the story personal; score and price stay shared.
+  const savedStory = correctionNote
+    ? null
+    : (library?.fresh("story", storyVariant)?.data ?? null);
+
+  const ownIdentity = wineIdentityForResearch({
     name,
     winery: body.winery ?? "",
     country: body.country ?? "",
@@ -562,25 +640,35 @@ export async function POST(request: Request) {
     cavataleRating: body.cavataleRating ?? null,
     price: body.price ?? null,
   });
-
-  const mode = resolveMode(body.mode);
-  const refreshMode =
-    body.refreshMode === "market" ? "market" : ("full" as const);
-  const locale = resolveLocale(body.locale);
-  const market = resolveMarketGeoFromRequest(
-    request,
-    body.countryCode ?? body.marketCountry ?? null
-  );
-  const existingRating =
-    body.cavataleRating != null && Number.isFinite(body.cavataleRating)
+  // With the Library, one owner's saved values must not move everyone's answer:
+  // the only prior is the Library's own last score.
+  const identity = library
+    ? wineIdentityForResearch({
+        ...library.wine,
+        vivino: null,
+        cavataleRating: null,
+        price: null,
+      })
+    : ownIdentity;
+  const lastScore = library?.last("score")?.data ?? null;
+  const existingRating = library
+    ? (lastScore?.rating ?? null)
+    : body.cavataleRating != null && Number.isFinite(body.cavataleRating)
       ? body.cavataleRating
       : null;
+  const priorMarket = library
+    ? (lastScore?.parts.market ?? null)
+    : body.kimiVivino != null && Number.isFinite(body.kimiVivino)
+      ? body.kimiVivino
+      : body.vivino != null && Number.isFinite(body.vivino)
+        ? body.vivino
+        : null;
   const correctionBlock = correctionNote
     ? buildUserCorrectionPromptBlock(correctionNote)
     : "";
   const userPrompt = buildUserPrompt(identity, mode) + correctionBlock;
 
-  const wineForPrice = {
+  const wineForPrice = library?.wine ?? {
     name,
     winery: body.winery ?? "",
     country: body.country ?? "",
@@ -595,53 +683,94 @@ export async function POST(request: Request) {
   const userId = guard.userId;
   const storyModel = llm.model;
   const priceModel = process.env.KIMI_MODEL?.trim() || "kimi-k2.6";
-  const priorEvidence =
-    parseCavataleRatingEvidenceEnumsOnly(
-      body.priorEvidence ?? body.cavataleEvidence
-    ) ?? null;
+  const priorEvidence = library
+    ? (lastScore?.evidence ?? null)
+    : (parseCavataleRatingEvidenceEnumsOnly(
+        body.priorEvidence ?? body.cavataleEvidence
+      ) ?? null);
+
+  const lookUpPrice = async (): Promise<WinePriceResearchResult> => {
+    if (savedPrice) {
+      return {
+        ...savedPrice.data,
+        priceLocal: null,
+        currency: null,
+        usage: null,
+        error: null,
+      };
+    }
+    if (!kimiKeyForPrice) {
+      return {
+        priceMxn: null,
+        priceLocal: null,
+        currency: null,
+        source: null,
+        confidence: null,
+        usage: null,
+        error: "Sin KIMI_API_KEY para precio",
+        notes: null,
+      };
+    }
+    return researchWineRetailPrice({
+      apiKey: kimiKeyForPrice,
+      wine: wineForPrice,
+      market,
+    });
+  };
+  const lookUpEvidence = async () =>
+    savedScore
+      ? { evidence: savedScore.evidence, usage: null }
+      : classifyEvidenceStable(llm, identity, priorEvidence);
+  const lookUpConsensus = async (): Promise<WineConsensusResult> => {
+    if (savedScore) {
+      return {
+        score: savedScore.parts.market ?? null,
+        vivino: savedScore.vivino,
+        wineSearcher100: savedScore.wineSearcher100,
+        source: savedScore.source,
+        confidence: savedScore.confidence,
+        matchKind: savedScore.matchKind,
+        notes: null,
+        usage: null,
+        error: null,
+      };
+    }
+    if (!kimiKeyForPrice) {
+      return {
+        score: null,
+        vivino: null,
+        wineSearcher100: null,
+        source: null,
+        confidence: null,
+        matchKind: null,
+        notes: null,
+        usage: null,
+        error: "Sin KIMI_API_KEY para consenso",
+      };
+    }
+    return researchWineMarketConsensus({
+      apiKey: kimiKeyForPrice,
+      wine: wineForPrice,
+      priorScore: priorMarket,
+    });
+  };
+  /** Which parts came from the shared record, for tests and debugging. */
+  const libraryInfo = library
+    ? {
+        library: {
+          score: savedScore != null,
+          price: savedPrice != null,
+          story: savedStory != null,
+        },
+      }
+    : {};
 
   // ——— Market-only refresh: no story rewrite (batch-friendly) ———
   if (refreshMode === "market") {
     const [priceLookup, evidencePass, consensusLookup] = await Promise.all([
-      kimiKeyForPrice
-        ? researchWineRetailPrice({
-            apiKey: kimiKeyForPrice,
-            wine: wineForPrice,
-            market,
-          })
-        : Promise.resolve({
-            priceMxn: null as number | null,
-            priceLocal: null as number | null,
-            currency: null as string | null,
-            source: null as "local" | "international" | null,
-            confidence: null as "confirmed" | "likely" | "uncertain" | null,
-            usage: null as KimiTokenUsage | null,
-            error: "Sin KIMI_API_KEY para precio",
-            notes: null as string | null,
-          }),
-      classifyEvidenceStable(llm, identity, priorEvidence),
-      kimiKeyForPrice
-        ? researchWineMarketConsensus({
-            apiKey: kimiKeyForPrice,
-            wine: wineForPrice,
-            priorScore:
-              body.kimiVivino != null && Number.isFinite(body.kimiVivino)
-                ? body.kimiVivino
-                : body.vivino != null && Number.isFinite(body.vivino)
-                  ? body.vivino
-                  : null,
-          })
-        : Promise.resolve({
-            score: null as number | null,
-            vivino: null as number | null,
-            wineSearcher100: null as number | null,
-            source: null,
-            confidence: null,
-            matchKind: null,
-            notes: null as string | null,
-            usage: null as KimiTokenUsage | null,
-            error: "Sin KIMI_API_KEY para consenso",
-          }),
+      lookUpPrice(),
+      lookUpEvidence(),
+      lookUpConsensus(),
     ]);
 
     await recordKimiUsage({
@@ -688,33 +817,39 @@ export async function POST(request: Request) {
     // Hybrid market only from exact consensus — never revive body.vivino.
     const marketScore = consensusLookup.score;
     const officialParts = attachMarketConsensus(partsFromEvidence, marketScore);
-    const officialRating = resolveOfficialCavataleRating({
-      existing: existingRating,
+    const official = await shareScore(library, savedScore, {
       parts: officialParts,
-      evidenceDelta,
-      maxStep: 0.3,
+      rating: resolveOfficialCavataleRating({
+        existing: existingRating,
+        parts: officialParts,
+        evidenceDelta,
+        maxStep: 0.3,
+      }),
+      evidence: ratingEvidence,
+      consensus: consensusLookup,
     });
-    const kimiPrice = priceLookup.priceMxn ?? null;
+    const shownPrice = await sharePrice(library, priceVariant, savedPrice != null, priceLookup);
+    const kimiPrice = shownPrice.priceMxn;
     const kimiVivino =
-      consensusLookup.vivino ??
-      consensusLookup.score ??
-      body.kimiVivino ??
+      official.vivino ??
+      official.parts?.market ??
+      (library ? null : body.kimiVivino) ??
       null;
-    const checkedAt = new Date().toISOString();
+    const checkedAt = savedPrice?.checkedAt ?? new Date().toISOString();
 
     return NextResponse.json({
       research: {
-        cavataleRating: officialRating,
-        cavataleParts: officialParts,
-        cavataleEvidence: ratingEvidence,
+        cavataleRating: official.rating,
+        cavataleParts: official.parts,
+        cavataleEvidence: official.evidence,
         kimiVivino,
         kimiPrice,
         kimiPriceCurrency: kimiPrice != null ? "MXN" : null,
         kimiPriceSource:
-          kimiPrice != null ? priceLookup.source ?? "research" : null,
+          kimiPrice != null ? shownPrice.source ?? "research" : null,
         kimiPriceConfidence:
-          kimiPrice != null ? priceLookup.confidence ?? null : null,
-        kimiPriceNotes: kimiPrice != null ? priceLookup.notes ?? null : null,
+          kimiPrice != null ? shownPrice.confidence ?? null : null,
+        kimiPriceNotes: kimiPrice != null ? shownPrice.notes ?? null : null,
         kimiSummary: null,
         kimiCuriosity: null,
         kimiTalkHook: null,
@@ -724,6 +859,7 @@ export async function POST(request: Request) {
         kimiConfidence: consensusLookup.confidence,
       },
       refreshMode: "market",
+      ...libraryInfo,
       thinStory: false,
       ratingLocked: false,
       provider: llm.provider,
@@ -749,46 +885,12 @@ export async function POST(request: Request) {
   }
 
   const [first, priceLookup, evidencePass, consensusLookup] = await Promise.all([
-    callStoryLlm(llm, userPrompt, locale, marketBlock),
-    kimiKeyForPrice
-      ? researchWineRetailPrice({
-          apiKey: kimiKeyForPrice,
-          wine: wineForPrice,
-          market,
-        })
-      : Promise.resolve({
-          priceMxn: null as number | null,
-          priceLocal: null as number | null,
-          currency: null as string | null,
-          source: null as "local" | "international" | null,
-          confidence: null as "confirmed" | "likely" | "uncertain" | null,
-          usage: null as KimiTokenUsage | null,
-          error: "Sin KIMI_API_KEY para precio",
-          notes: null as string | null,
-        }),
-    classifyEvidenceStable(llm, identity, priorEvidence),
-    kimiKeyForPrice
-      ? researchWineMarketConsensus({
-          apiKey: kimiKeyForPrice,
-          wine: wineForPrice,
-          priorScore:
-            body.kimiVivino != null && Number.isFinite(body.kimiVivino)
-              ? body.kimiVivino
-              : body.vivino != null && Number.isFinite(body.vivino)
-                ? body.vivino
-                : null,
-          })
-      : Promise.resolve({
-          score: null as number | null,
-          vivino: null as number | null,
-          wineSearcher100: null as number | null,
-          source: null,
-          confidence: null,
-          matchKind: null,
-          notes: null as string | null,
-          usage: null as KimiTokenUsage | null,
-          error: "Sin KIMI_API_KEY para consenso",
-        }),
+    savedStory
+      ? ({ ok: true, content: "", usage: null } as const)
+      : callStoryLlm(llm, userPrompt, locale, marketBlock),
+    lookUpPrice(),
+    lookUpEvidence(),
+    lookUpConsensus(),
   ]);
 
   /** Keep provider spend separate so the usage hint can split Kimi vs Gemini. */
@@ -850,7 +952,7 @@ export async function POST(request: Request) {
   }
 
   // Gemini capacity spikes should not kill Contar historia — fall back to Kimi.
-  let storyCall = first;
+  let storyCall: Awaited<ReturnType<typeof callStoryLlm>> = first;
   if (!storyCall.ok && llm.provider === "gemini") {
     const kimi = resolveKimiFallback();
     if (kimi) {
@@ -895,7 +997,14 @@ export async function POST(request: Request) {
   let finalized: ReturnType<typeof finalizeResearch> | null = null;
   let storyContent = storyCall.content;
   try {
-    finalized = finalizeResearch(storyContent, { winery: storyWinery });
+    finalized = savedStory
+      ? {
+          research: savedStory,
+          thinStory: false,
+          ratingParts: null,
+          ratingEvidence: null,
+        }
+      : finalizeResearch(storyContent, { winery: storyWinery });
   } catch (firstParseError) {
     // Gemini Flash sometimes emits invalid JSON; one constrained retry, then Kimi.
     const retryPrompt =
@@ -969,7 +1078,7 @@ export async function POST(request: Request) {
   // Evidence from dedicated cold classify only (×3 + majority + sanitize once).
   // Never score from story-pass ratingEvidence — narrative variance must not swing the score.
   let ratingEvidence = evidencePass.evidence;
-  if (!ratingEvidence) {
+  if (!ratingEvidence && !savedScore) {
     const retry = await classifyEvidenceStable(llm, identity, priorEvidence);
     evidenceUsage = addKimiUsage(evidenceUsage, retry.usage);
     ratingEvidence = retry.evidence;
@@ -998,43 +1107,50 @@ export async function POST(request: Request) {
   // Hybrid market only from exact consensus lookup — no body/story vivino fallback.
   const marketScore = consensusLookup.score;
   const officialParts = attachMarketConsensus(evidenceParts, marketScore);
-  const officialRating = resolveOfficialCavataleRating({
-    existing: existingRating,
+  const official = await shareScore(library, savedScore, {
     parts: officialParts,
-    evidenceDelta,
-    maxStep: 0.3,
+    rating: resolveOfficialCavataleRating({
+      existing: existingRating,
+      parts: officialParts,
+      evidenceDelta,
+      maxStep: 0.3,
+    }),
+    evidence: ratingEvidence,
+    consensus: consensusLookup,
   });
 
   // Only the geo web-search price. A story guess is not a retail price.
-  const kimiPrice = priceLookup.priceMxn ?? null;
+  const shownPrice = await sharePrice(library, priceVariant, savedPrice != null, priceLookup);
+  const kimiPrice = shownPrice.priceMxn;
+
+  let story = finalized.research;
+  if (library && !savedStory && !correctionNote && !finalized.thinStory) {
+    story = await library.save("story", story, storyVariant);
+  }
   const kimiVivino =
-    consensusLookup.vivino ??
-    consensusLookup.score ??
-    finalized.research.kimiVivino ??
-    null;
+    official.vivino ?? official.parts?.market ?? story.kimiVivino ?? null;
 
   await flushUsageMeters();
 
   const research = {
-    ...finalized.research,
-    cavataleRating: officialRating,
-    cavataleParts: officialParts,
-    cavataleEvidence: ratingEvidence,
+    ...story,
+    cavataleRating: official.rating,
+    cavataleParts: official.parts,
+    cavataleEvidence: official.evidence,
     kimiVivino,
     kimiPrice,
     kimiPriceCurrency: kimiPrice != null ? "MXN" : null,
     kimiPriceSource:
-      kimiPrice != null ? priceLookup.source ?? "research" : null,
+      kimiPrice != null ? shownPrice.source ?? "research" : null,
     kimiPriceConfidence:
-      kimiPrice != null ? priceLookup.confidence ?? null : null,
-    kimiPriceNotes:
-      kimiPrice != null && priceLookup.priceMxn != null
-        ? priceLookup.notes ?? null
-        : null,
-    kimiCheckedAt: new Date().toISOString(),
+      kimiPrice != null ? shownPrice.confidence ?? null : null,
+    kimiPriceNotes: kimiPrice != null ? shownPrice.notes ?? null : null,
+    // The date shown next to the price: when it was really looked up.
+    kimiCheckedAt: savedPrice?.checkedAt ?? new Date().toISOString(),
   };
   return NextResponse.json({
     research,
+    ...libraryInfo,
     thinStory: finalized.thinStory,
     ratingLocked: false,
     provider: llm.provider,

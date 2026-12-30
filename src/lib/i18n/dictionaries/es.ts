@@ -374,7 +374,7 @@ export const es = {
       axisHints: {
         market:
           "Consenso público Vivino / Wine-Searcher (buscado en vivo) — ancla estable del mundo real.",
-        taste: "Reputación de la línea y señal de crianza — no es tu gusto personal.",
+        taste: "Cómo se hace: viñas, parcela, producción y crianza. No es tu gusto personal.",
         originality: "Qué tan concreto es el lugar y si tiene carácter propio.",
         story: "Personas con nombre y vínculo humano real.",
         table: "Qué tan contable es en la mesa con hechos reales.",
@@ -391,8 +391,8 @@ export const es = {
         craft: {
           unknown: "Sin señales claras",
           basic: "Entry / commodity",
-          sound: "Bien hecho, tipicidad correcta",
-          fine: "Reputación clara de calidad",
+          sound: "Nivel normal: nada indica más ni menos",
+          fine: "Por encima de lo normal",
           outstanding: "Referencia de categoría",
         },
         people: {
@@ -405,7 +405,7 @@ export const es = {
           none: "Sin hechos de lugar",
           regionOnly: "Solo región / DO",
           bottleSpecific: "Viñedo, pueblo o parcela de esta botella",
-          intimate: "Detalle íntimo de lugar ligado a personas",
+          intimate: "Lugar concreto, con detalle propio",
         },
         tellability: {
           none: "Nada contable",
@@ -1249,6 +1249,8 @@ export const es = {
     demoLead: "Cuatro botellas de ejemplo. Toca una para leer su historia.",
     quota: "Ya probaste Cavatale hoy. Crea tu cava gratis para seguir.",
     failed: "No pude leer esa botella. Prueba con otra foto.",
+    storyFailed: "Ya reconocí tu botella, pero no pude contar su historia.",
+    retryStory: "Reintentar historia",
     pendingTitle: "La botella que escaneaste en la prueba: {name}",
     pendingAdd: "Añadir a mi cava",
     pendingDismiss: "Ahora no",

@@ -249,7 +249,7 @@ export async function gatherStorySources(options: {
   return pages.filter((p): p is SourcePage => p != null).slice(0, MAX_PAGES);
 }
 
-function sourcesText(pages: SourcePage[]): string {
+export function sourcesText(pages: SourcePage[]): string {
   return pages
     .map((p, i) => `[Fuente ${i + 1}] ${p.title} — ${p.url}\n${p.text}`)
     .join("\n\n");
@@ -409,7 +409,7 @@ type Narrative = {
   kimiTalkHook: string | null;
 };
 
-function labelText(wine: StoryWine): string {
+export function labelText(wine: StoryWine): string {
   return [
     `Nombre: ${wine.name}`,
     `Bodega: ${wine.winery || "—"}`,
@@ -420,6 +420,11 @@ function labelText(wine: StoryWine): string {
     `Crianza: ${wine.aging || "—"}`,
     `Añada: ${wine.vintage ?? "—"}`,
   ].join("\n");
+}
+
+/** Everything a claim may be checked against: the label and the pages. */
+export function evidenceText(wine: StoryWine, pages: SourcePage[]): string {
+  return `${labelText(wine)}\n${pages.map((p) => `${p.title}\n${p.text}`).join("\n")}`;
 }
 
 const FIELDS = ["kimiSummary", "kimiCuriosity", "kimiTalkHook"] as const;
@@ -436,7 +441,7 @@ export async function keepSupported(options: {
 }): Promise<Narrative | null> {
   const { story, wine, pages, ask } = options;
   const label = labelText(wine);
-  const evidence = `${label}\n${pages.map((p) => `${p.title}\n${p.text}`).join("\n")}`;
+  const evidence = evidenceText(wine, pages);
   // An old article can't tell who is there today; the winery's own site can.
   const official = pages
     .filter((p) => isOfficialSite(p.url, wine.winery))

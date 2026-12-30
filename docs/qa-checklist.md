@@ -16,7 +16,8 @@ El código de barras no forma parte de este cierre. El EAN no da añada ni ident
 
 - [ ] `/try` abre sin sesión, con la cava de ejemplo y el botón de foto.
 - [ ] Escanear una etiqueta anónima devuelve la historia.
-- [ ] La misma IP, al intentar otra botella el mismo día, ve el aviso de cupo (429). Una botella gasta el escaneo y la historia; el tope es de 3 llamadas anónimas por IP y día.
+- [ ] La misma IP, al intentar otra botella el mismo día, ve el aviso de cupo (429). Los topes por IP y día son 2 escaneos y 3 historias, contados aparte.
+- [ ] Si la historia falla, “Reintentar historia” la pide otra vez sin repetir la foto.
 - [ ] “Guardar en mi cava” lleva a `/registro?from=try`.
 
 ## Compartir

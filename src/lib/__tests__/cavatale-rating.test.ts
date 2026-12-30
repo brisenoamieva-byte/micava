@@ -1,21 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  CAVATALE_EVIDENCE_CLASSIFY_PROMPT,
   CAVATALE_EVIDENCE_KEYS,
   CAVATALE_RATING_WEIGHTS,
   CAVATALE_RATING_WEIGHTS_HYBRID,
-  applyIdentityEvidenceAnchors,
   attachMarketConsensus,
   buildCavataleAxisBreakdown,
   computeCavataleRatingFromParts,
   computeOfficialFromEvidence,
   computePartsFromEvidence,
-  evidenceAxisDistance,
   evidenceIsScorable,
   hasMarketConsensus,
   inferAgingTierFromFicha,
-  mergeEvidenceMajority,
-  mergeEvidenceSamples,
   parseCavataleEvidenceRaw,
   parseCavataleRatingEvidence,
   parseCavataleRatingEvidenceEnumsOnly,
@@ -25,7 +20,7 @@ import {
   snapHalfPoint,
   snapMarketPoint,
   type AgingTier,
-  type CavataleEvidenceParsed,
+  type CavataleEvidenceKey,
   type CavataleRatingCites,
   type CavataleRatingEvidence,
   type CraftLevel,
@@ -49,9 +44,9 @@ const ORDER = {
   tellability: TELL,
   distinctiveness: DISTINCT,
   agingTier: AGING,
-} as const satisfies Record<keyof CavataleRatingEvidence, readonly string[]>;
+} as const satisfies Record<CavataleEvidenceKey, readonly string[]>;
 
-function rank<K extends keyof CavataleRatingEvidence>(
+function rank<K extends CavataleEvidenceKey>(
   key: K,
   value: CavataleRatingEvidence[K]
 ): number {
@@ -237,8 +232,6 @@ describe("evidence → parts → score", () => {
     });
     expect(computeOfficialFromEvidence(commercial)).toBe(2.8);
     expect(computeOfficialFromEvidence(commodity)).toBe(2);
-    // The commercial-brand anchor itself lives in the classifier prompt (no code cap).
-    expect(CAVATALE_EVIDENCE_CLASSIFY_PROMPT).toMatch(/COMERCIAL[\s\S]*?craft=sound/);
   });
 });
 
@@ -507,6 +500,11 @@ describe("parsing raw evidence", () => {
     });
   });
 
+  it("remembers that evidence came from sources", () => {
+    expect(parseCavataleRatingEvidenceEnumsOnly({ ...raw, sourced: true })?.sourced).toBe(true);
+    expect(parseCavataleRatingEvidenceEnumsOnly(raw)).not.toHaveProperty("sourced");
+  });
+
   it("accepts alias keys, trims values and rejects invalid enums", () => {
     expect(
       parseCavataleEvidenceRaw({
@@ -532,159 +530,5 @@ describe("parsing raw evidence", () => {
     expect(parseCavataleEvidenceRaw({ ...raw, craft: "legendary" })).toBeNull();
     expect(parseCavataleEvidenceRaw({ ...raw, agingTier: undefined })).toBeNull();
     expect(parseCavataleEvidenceRaw(null)).toBeNull();
-  });
-});
-
-describe("merging classifier samples", () => {
-  const s = (over: Partial<CavataleRatingEvidence>, c: Partial<CavataleRatingCites> = {}): CavataleEvidenceParsed => ({
-    evidence: ev(over),
-    cites: cites(c),
-  });
-
-  it("takes the majority per axis and is order-independent", () => {
-    const samples = [
-      s({ craft: "fine", people: "named" }, { craftCite: "Elaborado con gran precisión", peopleCite: "Ana López" }),
-      s({ craft: "fine", people: "generic" }),
-      s({ craft: "sound", people: "named" }),
-    ];
-    const expected = mergeEvidenceSamples(samples);
-    expect(expected).toMatchObject({ craft: "fine", people: "named" });
-    const perms = [
-      [samples[0]!, samples[1]!, samples[2]!],
-      [samples[2]!, samples[0]!, samples[1]!],
-      [samples[1]!, samples[2]!, samples[0]!],
-    ];
-    for (const p of perms) {
-      expect(mergeEvidenceSamples(p)).toEqual(expected);
-      expect(computeOfficialFromEvidence(mergeEvidenceSamples(p)!)).toBe(
-        computeOfficialFromEvidence(expected!)
-      );
-    }
-  });
-
-  it("sanitizes the merged result with the strongest cites", () => {
-    const merged = mergeEvidenceSamples([
-      s({ craft: "outstanding" }, { craftCite: "corto" }),
-      s({ craft: "outstanding" }, { craftCite: "Un icono, referencia de la DO" }),
-    ]);
-    expect(merged!.craft).toBe("outstanding");
-    const unsupported = mergeEvidenceSamples([
-      s({ craft: "outstanding" }),
-      s({ craft: "outstanding" }),
-    ]);
-    expect(unsupported!.craft).toBe("sound");
-  });
-
-  it("keeps the prior axis when no two samples agree, moves when two do", () => {
-    const prior = ev({ craft: "sound" });
-    const disagree = [ev({ craft: "basic" }), ev({ craft: "fine" }), ev({ craft: "outstanding" })];
-    expect(mergeEvidenceMajority(disagree, prior)!.craft).toBe("sound");
-    // No prior → median of tied ranks.
-    expect(mergeEvidenceMajority(disagree)!.craft).toBe("fine");
-    const agree = [ev({ craft: "fine" }), ev({ craft: "fine" }), ev({ craft: "basic" })];
-    expect(mergeEvidenceMajority(agree, prior)!.craft).toBe("fine");
-  });
-
-  it("takes the highest aging tier and handles empty input", () => {
-    expect(
-      mergeEvidenceMajority([ev({ agingTier: "entry" }), ev({ agingTier: "reservaPlus" }), ev({ agingTier: "aged" })])!
-        .agingTier
-    ).toBe("reservaPlus");
-    expect(mergeEvidenceMajority([])).toBeNull();
-    expect(mergeEvidenceSamples([])).toBeNull();
-  });
-
-  it("counts differing axes", () => {
-    expect(evidenceAxisDistance(ev(), ev())).toBe(0);
-    expect(evidenceAxisDistance(ev(), ev({ craft: "fine", agingTier: "aged" }))).toBe(2);
-    const max = ev({
-      craft: "fine",
-      people: "rich",
-      placeFacts: "intimate",
-      tellability: "strong",
-      distinctiveness: "rare",
-      agingTier: "aged",
-    });
-    expect(evidenceAxisDistance(ev(), max)).toBe(6);
-  });
-});
-
-describe("applyIdentityEvidenceAnchors", () => {
-  const inflated = ev({
-    craft: "outstanding",
-    people: "none",
-    placeFacts: "none",
-    tellability: "magnetic",
-    distinctiveness: "rare",
-  });
-
-  it("pins Finca Resalso (entry line) to sound/typical whatever the classifier says", () => {
-    const wine = { name: "Finca Resalso", winery: "Emilio Moro", region: "Ribera del Duero" };
-    const { evidence, anchored } = applyIdentityEvidenceAnchors(wine, inflated);
-    expect(anchored).toBe(true);
-    expect(evidence).toEqual({
-      craft: "sound",
-      people: "named",
-      placeFacts: "regionOnly",
-      tellability: "strong",
-      distinctiveness: "typical",
-      agingTier: "none",
-    });
-    const scores = new Set(
-      CRAFT.map((craft) => {
-        const out = applyIdentityEvidenceAnchors(wine, { ...inflated, craft }).evidence;
-        expect(out.craft).toBe("sound");
-        return computeOfficialFromEvidence(out);
-      })
-    );
-    expect(scores.size).toBe(1);
-  });
-
-  it("pins Malleolus to fine craft with at least distinct character", () => {
-    const wine = { name: "Malleolus", winery: "Emilio Moro" };
-    expect(applyIdentityEvidenceAnchors(wine, ev({ craft: "basic", distinctiveness: "commodity" })).evidence)
-      .toMatchObject({ craft: "fine", distinctiveness: "distinct", people: "named" });
-    expect(applyIdentityEvidenceAnchors(wine, inflated).evidence).toMatchObject({
-      craft: "fine",
-      distinctiveness: "rare",
-    });
-  });
-
-  it("bounds other Emilio Moro lines (sound…fine, ≤ distinct) and uses Pesquera as a place floor", () => {
-    const wine = { name: "Emilio Moro", winery: "BODEGAS  EMILIO   MORO", region: "Pesquera de Duero" };
-    expect(applyIdentityEvidenceAnchors(wine, inflated).evidence).toMatchObject({
-      craft: "fine",
-      distinctiveness: "distinct",
-      placeFacts: "bottleSpecific",
-      tellability: "magnetic",
-    });
-    expect(applyIdentityEvidenceAnchors(wine, ev({ craft: "basic" })).evidence.craft).toBe("sound");
-  });
-
-  it("only raises people for famous houses and never lowers a floor axis", () => {
-    const { evidence, anchored } = applyIdentityEvidenceAnchors(
-      { name: "Único", winery: "Vega Sicilia" },
-      inflated
-    );
-    expect(anchored).toBe(true);
-    expect(evidence).toEqual({ ...inflated, people: "named" });
-    expect(
-      applyIdentityEvidenceAnchors({ name: "Mas La Plana", winery: "Familia Torres" }, ev({ people: "rich" }))
-        .evidence.people
-    ).toBe("rich");
-  });
-
-  it("leaves unknown wines untouched and does not mutate the input", () => {
-    const input = ev({ craft: "outstanding" });
-    const snapshot = { ...input };
-    const out = applyIdentityEvidenceAnchors(
-      { name: "Meiomi Pinot Noir", winery: "Meiomi", region: "California" },
-      input
-    );
-    expect(out.anchored).toBe(false);
-    expect(out.evidence).toEqual(input);
-    expect(out.evidence).not.toBe(input);
-    expect(input).toEqual(snapshot);
-    expect(applyIdentityEvidenceAnchors({}, input).anchored).toBe(false);
   });
 });

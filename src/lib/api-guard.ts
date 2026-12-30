@@ -54,7 +54,12 @@ export type ApiGuardResult = ApiGuardOk | ApiGuardFail;
  * Without Supabase config, allows the request (local demo) but still rate-limits by IP.
  */
 const TRY_HEADER = "x-cavatale-try";
-const TRY_IP_LIMIT = 3;
+/**
+ * Per visitor and day. Reading labels and telling stories count apart, so a
+ * story that failed can be tried again without starting from the photo.
+ */
+const TRY_LIMITS = { scan: 2, story: 3 } as const;
+export type TryStep = keyof typeof TRY_LIMITS;
 
 export function tryIpHash(ip: string, salt = process.env.TRY_HASH_SALT || "cavatale"): string {
   return createHash("sha256").update(ip + salt).digest("hex").slice(0, 16);
@@ -80,7 +85,7 @@ async function consumeTryQuota(
 
 export async function guardKimiApi(
   request: Request,
-  opts?: { allowTryDemo?: boolean }
+  opts?: { tryStep?: TryStep }
 ): Promise<ApiGuardResult> {
   let userId: string | null = null;
 
@@ -91,10 +96,8 @@ export async function guardKimiApi(
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        const tryDemo =
-          opts?.allowTryDemo === true &&
-          request.headers.get(TRY_HEADER) === "1";
-        if (!tryDemo) {
+        const step = opts?.tryStep;
+        if (!step || request.headers.get(TRY_HEADER) !== "1") {
           return {
             ok: false,
             response: NextResponse.json(
@@ -105,8 +108,8 @@ export async function guardKimiApi(
         }
         const ipOk = await consumeTryQuota(
           supabase,
-          tryIpHash(clientIp(request)),
-          TRY_IP_LIMIT
+          `${tryIpHash(clientIp(request))}:${step}`,
+          TRY_LIMITS[step]
         );
         const globalOk =
           ipOk &&

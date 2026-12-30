@@ -44,18 +44,10 @@ vi.mock("@/lib/wine-library", async (original) => {
 import { POST } from "@/app/api/research-wine/route";
 import { memoryStore } from "@/lib/wine-library";
 
-const evidence = {
-  craft: "fine",
-  people: "named",
-  placeFacts: "bottleSpecific",
-  tellability: "strong",
-  distinctiveness: "distinct",
-  agingTier: "aged",
-  craftCite: "14 meses en roble francés",
-  peopleCite: "Mariano García, fundador",
-  placeCite: "Pedrosa del Rey, Toro",
-  tellCite: "Prima significa cousin en español",
-  distinctCite: "Tinta de Toro con Garnacha",
+/** What the model points at in the page: a person, and a place. */
+const facts = {
+  people: [{ name: "Eduardo García", quote: "Eduardo García la pensó más fresca" }],
+  places: [{ name: "Pedrosa del Rey", quote: "Prima nació en 2003 en Pedrosa del Rey, como la pariente joven" }],
 };
 const story = {
   summary:
@@ -75,7 +67,7 @@ const page = {
 
 /** The answer of each kind of model call: evidence, story check, or story. */
 function answer(o: { userText: string }, told: Record<string, unknown> = story) {
-  if (o.userText.startsWith("Clasifica")) return { ratingEvidence: evidence };
+  if (o.userText.startsWith("## Ficha")) return facts;
   if (!o.userText.startsWith("Verifica")) return told;
   const n = (o.userText.split("## Frases")[1].match(/^\d+\. /gm) ?? []).length;
   return {
@@ -113,7 +105,7 @@ async function research(over: Record<string, unknown> = {}) {
 }
 
 const storyCalls = () =>
-  h.gemini.mock.calls.filter(([o]) => !/^(Clasifica|Verifica)/.test(String(o.userText))).length;
+  h.gemini.mock.calls.filter(([o]) => !/^(## Ficha|Verifica)/.test(String(o.userText))).length;
 
 beforeEach(() => {
   vi.stubEnv("KIMI_API_KEY", "k");
@@ -183,6 +175,55 @@ describe("research-wine with the Library", () => {
     expect(own.library).toEqual({ score: true, price: true, story: false });
     expect(storyCalls()).toBe(before + 1);
     expect(own.research.cavataleRating).toBe(first.research.cavataleRating);
+  });
+
+  it("scores only what the pages say, and as the sum of its breakdown", async () => {
+    const own = { cavataleRating: 1.2, cavataleEvidence: { craft: "outstanding", people: "rich" } };
+    const out = await research(own);
+    expect(out.research.cavataleEvidence).toEqual({
+      craft: "sound",
+      people: "named",
+      placeFacts: "bottleSpecific",
+      tellability: "mild",
+      distinctiveness: "typical",
+      agingTier: "none",
+      sourced: true,
+    });
+    // 3.8 × .5 + 3 × .22 + 3.5 × .12 + 3.5 × .09 + 3.5 × .07
+    expect(out.research.cavataleRating).toBe(3.5);
+  });
+
+  it("works out again a shared score made from memory, unless it was reviewed", async () => {
+    const old = {
+      rating: 4.8,
+      parts: { taste: 5, story: 5, table: 5, originality: 5, market: 3.8 },
+      evidence: null,
+      vivino: 3.8,
+      wineSearcher100: null,
+      source: "vivino",
+      confidence: "medium",
+      matchKind: "exact",
+    };
+    await research();
+    const real = h.store as LibraryStore;
+    for (const [locked, rating] of [[false, 3.5], [true, 4.8]] as const) {
+      h.store = {
+        ...real,
+        read: async () => ({
+          entries: [{ part: "score", variant: "", data: old, checkedAt: new Date().toISOString(), locked }],
+        }),
+        saveEntry: async (_key, entry) => ({ ...entry, locked: false }),
+      } as LibraryStore;
+      expect((await research()).research.cavataleRating).toBe(rating);
+    }
+  });
+
+  it("changes no score when the pages could not be read", async () => {
+    h.sources.mockResolvedValue(null);
+    const out = await research({ refreshMode: "market", cavataleRating: 4.1 });
+    expect(out.research.cavataleRating).toBeNull();
+    expect(out.research.cavataleParts).toBeNull();
+    expect(out.research.kimiPrice).toBe(689);
   });
 
   it("shows the pages a story came from, also to the second person", async () => {

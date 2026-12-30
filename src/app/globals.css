@@ -6,6 +6,8 @@
   --bg-deep: #e7e0d4;
   --surface: #fffcfa;
   --surface-solid: #fffcfa;
+  /* Text over photos and dark panels. */
+  --cream: #fffcf7;
   --ink: #1c1416;
   --ink-soft: #3d3034;
   --line: rgba(28, 20, 22, 0.12);

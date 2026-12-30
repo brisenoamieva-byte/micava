@@ -2,19 +2,13 @@ import { NextResponse } from "next/server";
 import { guardKimiApi } from "@/lib/api-guard";
 import {
   CAVATALE_RATING_RUBRIC_PROMPT,
-  CAVATALE_EVIDENCE_CLASSIFY_PROMPT,
-  CAVATALE_EVIDENCE_RESPONSE_SCHEMA,
-  applyIdentityEvidenceAnchors,
   attachMarketConsensus,
   computePartsFromEvidence,
-  evidenceAxisDistance,
-  mergeEvidenceSamples,
-  parseCavataleEvidenceRaw,
-  parseCavataleRatingEvidenceEnumsOnly,
-  type CavataleEvidenceParsed,
+  computeCavataleRatingFromParts,
   type CavataleRatingEvidence,
   type CavataleRatingParts,
 } from "@/lib/cavatale-rating";
+import { classifyEvidence } from "@/lib/cavatale-evidence";
 import {
   geminiGenerateJson,
   isLlmCapacityError,
@@ -28,11 +22,9 @@ import {
   normalizeUserCorrectionNote,
   parseKimiResearchFromModelText,
   polishKimiResearchNarratives,
-  resolveOfficialCavataleRating,
   wineIdentityForResearch,
   type KimiResearch,
 } from "@/lib/kimi-research";
-import { extractJsonObject } from "@/lib/scan-label";
 import {
   addKimiUsage,
   KIMI_API_TEMPERATURE,
@@ -306,124 +298,6 @@ function finalizeResearch(
   };
 }
 
-async function classifyEvidenceOnce(
-  llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
-  identity: string,
-  prior: CavataleRatingEvidence | null,
-  seed: number
-): Promise<{
-  sample: CavataleEvidenceParsed | null;
-  usage: KimiTokenUsage | null;
-}> {
-  const priorBlock = prior
-    ? `\n\nEvidencia previa (úsalá solo si era precisa; corrige si omitió nombres propios o hechos públicos claros):\n${JSON.stringify(prior)}`
-    : "";
-  const userText = `Clasifica evidencia Cavatale con precisión (ni inflar ni castigar). Misma ficha → mismos enums.${priorBlock}\n\nFicha:\n${identity}`;
-  const system =
-    CAVATALE_EVIDENCE_CLASSIFY_PROMPT + "\n\n" + CAVATALE_RATING_RUBRIC_PROMPT;
-
-  if (llm.provider === "gemini") {
-    try {
-      const out = await geminiGenerateJson({
-        apiKey: llm.apiKey,
-        model: llm.model,
-        system,
-        userText,
-        maxTokens: 1024,
-        temperature: 0,
-        seed,
-        responseSchema: CAVATALE_EVIDENCE_RESPONSE_SCHEMA,
-      });
-      const raw = extractJsonObject(out.content) as Record<string, unknown>;
-      const sample = parseCavataleEvidenceRaw(
-        raw.ratingEvidence ?? raw.evidence ?? raw
-      );
-      return { sample, usage: out.usage };
-    } catch {
-      return { sample: null, usage: null };
-    }
-  }
-
-  // Kimi path (fallback / primary without Gemini)
-  try {
-    const kimiRes = await fetch(`${KIMI_BASE}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${llm.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: llm.model || KIMI_MODEL,
-        thinking: { type: "disabled" },
-        temperature: KIMI_API_TEMPERATURE,
-        seed,
-        response_format: { type: "json_object" },
-        max_tokens: 1024,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: userText },
-        ],
-      }),
-    });
-    const rawText = await kimiRes.text();
-    const payload = JSON.parse(rawText) as KimiChatResponse;
-    const usage = parseKimiUsage(payload);
-    const content = payload.choices?.[0]?.message?.content?.trim();
-    if (!kimiRes.ok || !content) return { sample: null, usage };
-    const raw = extractJsonObject(content) as Record<string, unknown>;
-    const sample = parseCavataleEvidenceRaw(
-      raw.ratingEvidence ?? raw.evidence ?? raw
-    );
-    return { sample, usage };
-  } catch {
-    return { sample: null, usage: null };
-  }
-}
-
-/**
- * Three cold classifications → majority on raw enums → sanitize once.
- * Axis moves only when ≥2 samples agree (method agreement, not score freeze).
- */
-async function classifyEvidenceStable(
-  llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
-  identity: string,
-  prior: CavataleRatingEvidence | null
-): Promise<{
-  evidence: CavataleRatingEvidence | null;
-  usage: KimiTokenUsage | null;
-}> {
-  const runs = await Promise.all([
-    classifyEvidenceOnce(llm, identity, prior, 42),
-    classifyEvidenceOnce(llm, identity, prior, 43),
-    classifyEvidenceOnce(llm, identity, prior, 44),
-  ]);
-  let usage = runs.reduce(
-    (acc, r) => addKimiUsage(acc, r.usage),
-    null as KimiTokenUsage | null
-  );
-  let samples = runs
-    .map((r) => r.sample)
-    .filter((e): e is CavataleEvidenceParsed => e != null);
-
-  // Retry failed slots once so majority is not a 1-sample lottery.
-  if (samples.length < 2) {
-    const retries = await Promise.all(
-      [45, 46, 47]
-        .slice(0, 3 - samples.length)
-        .map((seed) => classifyEvidenceOnce(llm, identity, prior, seed))
-    );
-    usage = retries.reduce((acc, r) => addKimiUsage(acc, r.usage), usage);
-    samples = [
-      ...samples,
-      ...retries
-        .map((r) => r.sample)
-        .filter((e): e is CavataleEvidenceParsed => e != null),
-    ];
-  }
-
-  return { evidence: mergeEvidenceSamples(samples, prior), usage };
-}
-
 async function callStoryLlm(
   llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
   userContent: string,
@@ -589,23 +463,34 @@ type OfficialScore = {
   vivino: number | null;
 };
 
-/** The score everyone sees for this wine: the saved one, or this one once saved. */
-async function shareScore(
-  library: OpenLibrary | null,
-  saved: LibraryScore | null,
-  next: Omit<OfficialScore, "vivino"> & { consensus: WineConsensusResult }
-): Promise<OfficialScore> {
+/**
+ * The one way a wine gets its score: evidence from its sources, public market,
+ * fixed weights. Everyone sees the saved one, or this one once saved.
+ */
+async function officialScore(options: {
+  library: OpenLibrary | null;
+  saved: LibraryScore | null;
+  /** Null when the sources could not be read. */
+  evidence: CavataleRatingEvidence | null;
+  consensus: WineConsensusResult;
+  aging: string | null;
+}): Promise<OfficialScore> {
+  const { library, saved, evidence, consensus, aging } = options;
   if (saved) return saved;
-  const { rating, parts, evidence, consensus } = next;
+  const parts = attachMarketConsensus(
+    evidence ? computePartsFromEvidence(evidence, { aging }) : null,
+    consensus.score
+  );
+  // No new evidence: say nothing, so the bottle keeps the score it had.
+  if (!parts || !evidence) return { rating: null, parts: null, evidence: null, vivino: consensus.vivino };
+  // Always the sum of its own breakdown, whatever the score was before.
+  const rating = computeCavataleRatingFromParts(parts);
   const own = { rating, parts, evidence, vivino: consensus.vivino };
   // A failed search says nothing about the wine, so it is not worth keeping.
   const answered = consensus.score != null || consensus.matchKind != null;
-  if (!library || !answered || rating == null || !parts || !evidence) return own;
+  if (!library || !answered) return own;
   return library.save("score", {
-    rating,
-    parts,
-    evidence,
-    vivino: consensus.vivino,
+    ...own,
     wineSearcher100: consensus.wineSearcher100,
     source: consensus.source,
     confidence: consensus.confidence,
@@ -627,7 +512,7 @@ async function sharePrice(
 }
 
 export async function POST(request: Request) {
-  const guard = await guardKimiApi(request, { allowTryDemo: true });
+  const guard = await guardKimiApi(request, { tryStep: "story" });
   if (!guard.ok) return guard.response;
 
   const llm = resolvePrimaryLlm();
@@ -676,7 +561,10 @@ export async function POST(request: Request) {
   });
   const priceVariant = market.countryCode;
   const storyVariant = [locale, market.countryCode, mode].join(":");
-  const savedScore = library?.fresh("score")?.data ?? null;
+  // Scores made before they had sources are worked out again.
+  const sharedScore = library?.fresh("score") ?? null;
+  const savedScore =
+    sharedScore?.locked || sharedScore?.data.evidence?.sourced ? sharedScore.data : null;
   const savedPrice = library?.fresh("price", priceVariant) ?? null;
   // An owner's correction makes the story personal; score and price stay shared.
   // Stories saved before sources existed are written again.
@@ -707,11 +595,6 @@ export async function POST(request: Request) {
       })
     : ownIdentity;
   const lastScore = library?.last("score")?.data ?? null;
-  const existingRating = library
-    ? (lastScore?.rating ?? null)
-    : body.cavataleRating != null && Number.isFinite(body.cavataleRating)
-      ? body.cavataleRating
-      : null;
   const priorMarket = library
     ? (lastScore?.parts.market ?? null)
     : body.kimiVivino != null && Number.isFinite(body.kimiVivino)
@@ -739,11 +622,11 @@ export async function POST(request: Request) {
   const userId = guard.userId;
   const storyModel = llm.model;
   const priceModel = process.env.KIMI_MODEL?.trim() || "kimi-k2.6";
-  const priorEvidence = library
-    ? (lastScore?.evidence ?? null)
-    : (parseCavataleRatingEvidenceEnumsOnly(
-        body.priorEvidence ?? body.cavataleEvidence
-      ) ?? null);
+  // One reading of the winery's pages serves both the story and the score.
+  const needsPages = !savedScore || (refreshMode === "full" && !savedStory);
+  const sourcesReady = needsPages
+    ? gatherStorySources({ apiKey: kimiKeyForPrice, wine: wineForPrice })
+    : Promise.resolve([]);
 
   const lookUpPrice = async (): Promise<WinePriceResearchResult> => {
     if (savedPrice) {
@@ -776,7 +659,11 @@ export async function POST(request: Request) {
   const lookUpEvidence = async () =>
     savedScore
       ? { evidence: savedScore.evidence, usage: null }
-      : classifyEvidenceStable(llm, identity, priorEvidence);
+      : classifyEvidence({
+          llm,
+          wine: wineForPrice,
+          pages: await sourcesReady,
+        });
   const lookUpConsensus = async (): Promise<WineConsensusResult> => {
     if (savedScore) {
       return {
@@ -848,41 +735,12 @@ export async function POST(request: Request) {
       usage: consensusLookup.usage,
     });
 
-    let ratingEvidence = evidencePass.evidence;
-    let evidenceDelta = 99;
-    if (ratingEvidence) {
-      // Distance vs prior BEFORE identity anchors (anchors fire every run).
-      if (priorEvidence) {
-        evidenceDelta = evidenceAxisDistance(priorEvidence, ratingEvidence);
-      }
-      const anchoredResult = applyIdentityEvidenceAnchors(
-        {
-          name: body.name,
-          winery: body.winery,
-          region: body.region,
-        },
-        ratingEvidence
-      );
-      ratingEvidence = anchoredResult.evidence;
-    }
-    const partsFromEvidence = ratingEvidence
-      ? computePartsFromEvidence(ratingEvidence, {
-          aging: body.aging ?? null,
-        })
-      : null;
-    // Hybrid market only from exact consensus — never revive body.vivino.
-    const marketScore = consensusLookup.score;
-    const officialParts = attachMarketConsensus(partsFromEvidence, marketScore);
-    const official = await shareScore(library, savedScore, {
-      parts: officialParts,
-      rating: resolveOfficialCavataleRating({
-        existing: existingRating,
-        parts: officialParts,
-        evidenceDelta,
-        maxStep: 0.3,
-      }),
-      evidence: ratingEvidence,
+    const official = await officialScore({
+      library,
+      saved: savedScore,
+      evidence: evidencePass.evidence,
       consensus: consensusLookup,
+      aging: wineForPrice.aging || null,
     });
     const shownPrice = await sharePrice(library, priceVariant, savedPrice != null, priceLookup);
     const kimiPrice = shownPrice.priceMxn;
@@ -941,9 +799,6 @@ export async function POST(request: Request) {
   }
 
   // The story is written from pages about this winery, never from memory.
-  const sourcesReady = savedStory
-    ? Promise.resolve([])
-    : gatherStorySources({ apiKey: kimiKeyForPrice, wine: wineForPrice });
   const [first, priceLookup, evidencePass, consensusLookup] = await Promise.all([
     savedStory
       ? ({ ok: true, content: "", usage: null } as const)
@@ -964,7 +819,7 @@ export async function POST(request: Request) {
   /** Keep provider spend separate so the usage hint can split Kimi vs Gemini. */
   let primaryStoryUsage: KimiTokenUsage | null = first.usage;
   let fallbackStoryUsage: KimiTokenUsage | null = null;
-  let evidenceUsage: KimiTokenUsage | null = evidencePass.usage;
+  const evidenceUsage = evidencePass.usage;
   const priceUsage = priceLookup.usage;
   const consensusUsage = consensusLookup.usage;
 
@@ -1057,7 +912,7 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   };
-  if (!foundPages) return storyBusy();
+  if (!foundPages && !savedStory) return storyBusy();
 
   if (!storyCall.ok) {
     await flushUsageMeters();
@@ -1158,48 +1013,13 @@ export async function POST(request: Request) {
     }
   }
 
-  // Evidence from dedicated cold classify only (×3 + majority + sanitize once).
-  // Never score from story-pass ratingEvidence — narrative variance must not swing the score.
-  let ratingEvidence = evidencePass.evidence;
-  if (!ratingEvidence && !savedScore) {
-    const retry = await classifyEvidenceStable(llm, identity, priorEvidence);
-    evidenceUsage = addKimiUsage(evidenceUsage, retry.usage);
-    ratingEvidence = retry.evidence;
-  }
-  let evidenceDelta = 99;
-  if (ratingEvidence) {
-    if (priorEvidence) {
-      evidenceDelta = evidenceAxisDistance(priorEvidence, ratingEvidence);
-    }
-    const anchoredResult = applyIdentityEvidenceAnchors(
-      {
-        name: body.name,
-        winery: body.winery,
-        region: body.region,
-      },
-      ratingEvidence
-    );
-    ratingEvidence = anchoredResult.evidence;
-  }
-  const partsFromEvidence = ratingEvidence
-    ? computePartsFromEvidence(ratingEvidence, {
-        aging: body.aging ?? null,
-      })
-    : null;
-  const evidenceParts = partsFromEvidence ?? finalized.ratingParts;
-  // Hybrid market only from exact consensus lookup — no body/story vivino fallback.
-  const marketScore = consensusLookup.score;
-  const officialParts = attachMarketConsensus(evidenceParts, marketScore);
-  const official = await shareScore(library, savedScore, {
-    parts: officialParts,
-    rating: resolveOfficialCavataleRating({
-      existing: existingRating,
-      parts: officialParts,
-      evidenceDelta,
-      maxStep: 0.3,
-    }),
-    evidence: ratingEvidence,
+  // Never score from the story's own numbers: only from the evidence step.
+  const official = await officialScore({
+    library,
+    saved: savedScore,
+    evidence: evidencePass.evidence,
     consensus: consensusLookup,
+    aging: wineForPrice.aging || null,
   });
 
   // Only the geo web-search price. A story guess is not a retail price.

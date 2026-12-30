@@ -15,9 +15,8 @@
  * Without market data, falls back to evidence-only (v2):
  *   Oficio 40% · Lugar 20% · Gente 20% · Mesa 20%
  *
- * LLM classifies evidence enums + cites; server sanitizes once after majority
- * vote and applies the fixed formula. Same evidence + same market → same score.
- * Stability comes from method agreement (×3 classify), not freezing scores.
+ * The levels come from facts quoted in pages we read (cavatale-evidence.ts), and
+ * the formula is fixed. Same evidence + same market → same score.
  * Fairness: commercial known brands score as sound/typical, not basic/commodity;
  * market all-vintages of the same line anchors new vintages instead of null.
  */
@@ -181,6 +180,8 @@ export type CavataleRatingEvidence = {
   tellability: TellabilityLevel;
   distinctiveness: DistinctivenessLevel;
   agingTier: AgingTier;
+  /** Read from pages and the label. Missing on scores made from model memory. */
+  sourced?: true;
 };
 
 /** Concrete citations that justify high enums (anti-inflation). */
@@ -407,7 +408,7 @@ export type CavataleEvidenceParsed = {
   cites: CavataleRatingCites;
 };
 
-/** Parse enums + cites without sanitizing (sanitize once after majority). */
+/** Parse enums + cites without sanitizing. */
 export function parseCavataleEvidenceRaw(
   raw: unknown
 ): CavataleEvidenceParsed | null {
@@ -446,42 +447,10 @@ export function parseCavataleEvidenceRaw(
       tellability,
       distinctiveness,
       agingTier,
+      ...(o.sourced === true ? { sourced: true as const } : {}),
     },
     cites: parseCavataleRatingCites(o),
   };
-}
-
-function pickBestCite(cites: string[]): string {
-  let best = "";
-  for (const c of cites) {
-    const t = (c ?? "").trim();
-    if (t.length > best.length) best = t;
-  }
-  return best;
-}
-
-/**
- * Majority on raw enums, then one sanitize with the strongest cites.
- * An axis only changes from prior when ≥2 independent samples agree.
- */
-export function mergeEvidenceSamples(
-  samples: CavataleEvidenceParsed[],
-  prior?: CavataleRatingEvidence | null
-): CavataleRatingEvidence | null {
-  if (samples.length === 0) return null;
-  const merged = mergeEvidenceMajority(
-    samples.map((s) => s.evidence),
-    prior
-  );
-  if (!merged) return null;
-  const cites: CavataleRatingCites = {
-    craftCite: pickBestCite(samples.map((s) => s.cites.craftCite)),
-    peopleCite: pickBestCite(samples.map((s) => s.cites.peopleCite)),
-    placeCite: pickBestCite(samples.map((s) => s.cites.placeCite)),
-    tellCite: pickBestCite(samples.map((s) => s.cites.tellCite)),
-    distinctCite: pickBestCite(samples.map((s) => s.cites.distinctCite)),
-  };
-  return sanitizeCavataleEvidence(merged, cites);
 }
 
 /** Infer aging tier from ficha text (deterministic; complements model enum). */
@@ -508,17 +477,6 @@ export function inferAgingTierFromFicha(
     return "entry";
   }
   return "none";
-}
-
-const AGING_RANK: Record<AgingTier, number> = {
-  none: 0,
-  entry: 1,
-  aged: 2,
-  reservaPlus: 3,
-};
-
-function mergeAgingTier(a: AgingTier, b: AgingTier): AgingTier {
-  return AGING_RANK[a] >= AGING_RANK[b] ? a : b;
 }
 
 /**
@@ -698,7 +656,7 @@ export function buildCavataleAxisBreakdown(
   });
 }
 
-export type CavataleEvidenceKey = keyof CavataleRatingEvidence;
+export type CavataleEvidenceKey = Exclude<keyof CavataleRatingEvidence, "sourced">;
 
 export const CAVATALE_EVIDENCE_KEYS: CavataleEvidenceKey[] = [
   "craft",
@@ -708,336 +666,6 @@ export const CAVATALE_EVIDENCE_KEYS: CavataleEvidenceKey[] = [
   "distinctiveness",
   "agingTier",
 ];
-
-const CRAFT_RANK: Record<CraftLevel, number> = {
-  unknown: 0,
-  basic: 1,
-  sound: 2,
-  fine: 3,
-  outstanding: 4,
-};
-const PEOPLE_RANK: Record<PeopleLevel, number> = {
-  none: 0,
-  generic: 1,
-  named: 2,
-  rich: 3,
-};
-const PLACE_RANK: Record<PlaceFactsLevel, number> = {
-  none: 0,
-  regionOnly: 1,
-  bottleSpecific: 2,
-  intimate: 3,
-};
-const TELL_RANK: Record<TellabilityLevel, number> = {
-  none: 0,
-  mild: 1,
-  strong: 2,
-  magnetic: 3,
-};
-const DISTINCT_RANK: Record<DistinctivenessLevel, number> = {
-  commodity: 0,
-  typical: 1,
-  distinct: 2,
-  rare: 3,
-};
-
-function pickLowerByRank<T extends string>(
-  a: T,
-  b: T,
-  rank: Record<T, number>
-): T {
-  return rank[a] <= rank[b] ? a : b;
-}
-
-/**
- * @deprecated Prefer mergeEvidenceMajority — always-low merge systematically underrates.
- */
-export function mergeEvidenceConservative(
-  a: CavataleRatingEvidence,
-  b: CavataleRatingEvidence
-): CavataleRatingEvidence {
-  return {
-    craft: pickLowerByRank(a.craft, b.craft, CRAFT_RANK),
-    people: pickLowerByRank(a.people, b.people, PEOPLE_RANK),
-    placeFacts: pickLowerByRank(a.placeFacts, b.placeFacts, PLACE_RANK),
-    tellability: pickLowerByRank(a.tellability, b.tellability, TELL_RANK),
-    distinctiveness: pickLowerByRank(
-      a.distinctiveness,
-      b.distinctiveness,
-      DISTINCT_RANK
-    ),
-    agingTier: mergeAgingTier(a.agingTier, b.agingTier),
-  };
-}
-
-/** Majority vote across independent classifications (precise + stable, no downward bias). */
-export function mergeEvidenceMajority(
-  samples: CavataleRatingEvidence[],
-  prior?: CavataleRatingEvidence | null
-): CavataleRatingEvidence | null {
-  if (samples.length === 0) return null;
-  if (samples.length === 1) return samples[0];
-
-  function majorityPreferPrior<T extends string>(
-    values: T[],
-    rank: Record<T, number>,
-    priorValue: T | undefined
-  ): T {
-    const counts = new Map<T, number>();
-    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-    let maxCount = 0;
-    for (const c of counts.values()) maxCount = Math.max(maxCount, c);
-    // Method exactness: an axis only moves when ≥2 samples agree.
-    // Without agreement, keep prior if available (not a score freeze — samples disagreed).
-    if (maxCount < 2 && priorValue != null) return priorValue;
-    const tied = [...counts.entries()]
-      .filter(([, c]) => c === maxCount)
-      .map(([k]) => k);
-    if (priorValue && tied.includes(priorValue)) return priorValue;
-    tied.sort((a, b) => rank[a] - rank[b]);
-    // Median of tied ranks (stable, less bias than always-low).
-    return tied[Math.floor((tied.length - 1) / 2)] ?? values[0];
-  }
-
-  return {
-    craft: majorityPreferPrior(
-      samples.map((s) => s.craft),
-      CRAFT_RANK,
-      prior?.craft
-    ),
-    people: majorityPreferPrior(
-      samples.map((s) => s.people),
-      PEOPLE_RANK,
-      prior?.people
-    ),
-    placeFacts: majorityPreferPrior(
-      samples.map((s) => s.placeFacts),
-      PLACE_RANK,
-      prior?.placeFacts
-    ),
-    tellability: majorityPreferPrior(
-      samples.map((s) => s.tellability),
-      TELL_RANK,
-      prior?.tellability
-    ),
-    distinctiveness: majorityPreferPrior(
-      samples.map((s) => s.distinctiveness),
-      DISTINCT_RANK,
-      prior?.distinctiveness
-    ),
-    agingTier: samples.reduce(
-      (acc, s) => mergeAgingTier(acc, s.agingTier),
-      samples[0].agingTier
-    ),
-  };
-}
-
-function normId(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function bumpFloor<T extends string>(
-  value: T,
-  floor: T,
-  rank: Record<T, number>
-): T {
-  return rank[value] < rank[floor] ? floor : value;
-}
-
-function clampCeil<T extends string>(
-  value: T,
-  ceil: T,
-  rank: Record<T, number>
-): T {
-  return rank[value] > rank[ceil] ? ceil : value;
-}
-
-/**
- * Deterministic floors/ceilings for well-known identities.
- * Stops entry lines of famous houses from oscillating fine↔sound / distinct↔typical.
- */
-export function applyIdentityEvidenceAnchors(
-  wine: {
-    name?: string | null;
-    winery?: string | null;
-    region?: string | null;
-  },
-  evidence: CavataleRatingEvidence
-): { evidence: CavataleRatingEvidence; anchored: boolean } {
-  const name = normId(wine.name ?? "");
-  const winery = normId(wine.winery ?? "");
-  const region = normId(wine.region ?? "");
-  const blob = `${name} ${winery}`;
-  const e = { ...evidence };
-  let anchored = false;
-
-  const isEmilioMoro =
-    /emilio\s*moro/.test(blob) || /emilio\s*moro/.test(winery);
-  const isResalso = /finca\s*resalso|\bresalso\b/.test(name);
-  const isMalleolus = /malleolus/.test(name);
-
-  if (isEmilioMoro || isResalso || isMalleolus) {
-    anchored = true;
-    e.people = bumpFloor(e.people, "named", PEOPLE_RANK);
-    if (/pesquera/.test(region)) {
-      e.placeFacts = bumpFloor(e.placeFacts, "bottleSpecific", PLACE_RANK);
-    } else {
-      e.placeFacts = bumpFloor(e.placeFacts, "regionOnly", PLACE_RANK);
-    }
-    e.tellability = bumpFloor(e.tellability, "mild", TELL_RANK);
-
-    if (isResalso) {
-      // Entry / joven line of Emilio Moro — solid house, not icon craft.
-      e.craft = bumpFloor(e.craft, "sound", CRAFT_RANK);
-      e.craft = clampCeil(e.craft, "sound", CRAFT_RANK);
-      e.distinctiveness = bumpFloor(e.distinctiveness, "typical", DISTINCT_RANK);
-      e.distinctiveness = clampCeil(
-        e.distinctiveness,
-        "typical",
-        DISTINCT_RANK
-      );
-      e.tellability = clampCeil(e.tellability, "strong", TELL_RANK);
-    } else if (isMalleolus) {
-      e.craft = bumpFloor(e.craft, "fine", CRAFT_RANK);
-      e.craft = clampCeil(e.craft, "fine", CRAFT_RANK);
-      e.distinctiveness = bumpFloor(
-        e.distinctiveness,
-        "distinct",
-        DISTINCT_RANK
-      );
-    } else if (isEmilioMoro) {
-      // Other Emilio Moro lines: at least sound/named; don't gift outstanding.
-      e.craft = bumpFloor(e.craft, "sound", CRAFT_RANK);
-      e.craft = clampCeil(e.craft, "fine", CRAFT_RANK);
-      e.distinctiveness = clampCeil(
-        e.distinctiveness,
-        "distinct",
-        DISTINCT_RANK
-      );
-    }
-  }
-
-  // Broad named-house floor (people only) — reduces none↔named flicker.
-  if (
-    /familia\s*torres|\bmiguel\s*torres\b|\bantinori\b|\bvega\s*sicilia\b|\bpingus\b|\bdominio\s*de\s*pingus\b|\ballegrini\b|\bcodorniu\b|\bfreixenet\b/.test(
-      blob
-    )
-  ) {
-    anchored = true;
-    e.people = bumpFloor(e.people, "named", PEOPLE_RANK);
-  }
-
-  return { evidence: e, anchored };
-}
-
-/** How many evidence axes differ (0–6). */
-export function evidenceAxisDistance(
-  a: CavataleRatingEvidence,
-  b: CavataleRatingEvidence
-): number {
-  let d = 0;
-  if (a.craft !== b.craft) d += 1;
-  if (a.people !== b.people) d += 1;
-  if (a.placeFacts !== b.placeFacts) d += 1;
-  if (a.tellability !== b.tellability) d += 1;
-  if (a.distinctiveness !== b.distinctiveness) d += 1;
-  if (a.agingTier !== b.agingTier) d += 1;
-  return d;
-}
-
-/** Focused classify-only prompt (no narrative). Used for stable scoring. */
-export const CAVATALE_EVIDENCE_CLASSIFY_PROMPT = `Eres el clasificador de evidencia Cavatale v3 (ejes Oficio/Lugar/Gente/Mesa). NO inventas el decimal: solo enums + citas cortas y VERACES.
-El consenso de mercado (Vivino/Wine-Searcher) lo busca el servidor por separado — tú NO lo inventes ni lo copies aquí.
-Pregunta del eje Cavatale: ¿qué tan fuerte es esta botella como elección de cava para abrir y contar algo verdadero?
-IDENTIDAD: clasifica ESTA línea + crianza + uva + cosecha. Misma bodega ≠ misma craft/distinctiveness.
-Si la ficha trae crianza (Joven/Crianza/Reserva…), agingTier debe alinearse a esa ficha — no infles a reservaPlus.
-Misma botella + mismos hechos → MISMOS enums. Sé PRECISO (ni inflar ni castigar). Estabilidad > creatividad.
-ANTI-INVENCIÓN: no inventes fundadores, hermanos ni biografías. Si no conoces gente real de ESA casa, people=none|generic y peopleCite="". Nunca «hermanos + apellido de la bodega» por etimología.
-
-Devuelve SOLO JSON:
-ratingEvidence {craft, people, placeFacts, tellability, distinctiveness, agingTier, craftCite, peopleCite, placeCite, tellCite, distinctCite}
-
-### Anclas de calibración (OBLIGATORIAS)
-1) Commodity / marca blanca / súper SIN marca propia reconocible:
-   craft=basic|sound, people=none|generic, placeFacts=regionOnly|none, tellability=none|mild, distinctiveness=commodity.
-2) Línea COMERCIAL de marca conocida (ej. Meiomi Pinot Noir California; blends multi-AVA / “California” genérico; marcas de volumen con fundador público):
-   craft=sound (NO basic por ser comercial; NO fine por marketing). people=named SOLO si el fundador/enólogo es público y VERIFICABLE (ej. Joe Wagner → Meiomi); si no → generic.
-   placeFacts=regionOnly si solo hay estado/país/región amplia (California, Mendoza…); NO bottleSpecific sin AVA/pueblo/viña.
-   tellability=mild. distinctiveness=typical (NO commodity si la marca tiene identidad propia; NO distinct/rare).
-   agingTier=entry salvo crianza explícita en ficha.
-3) Línea de ENTRADA de casa seria (ej. Finca Resalso / Emilio Moro joven-entry; Celeste entry):
-   craft=sound (NO fine). people=named SOLO si el nombre público es real y conocido (Emilio Moro, Torres…).
-   placeFacts=bottleSpecific solo con pueblo/viñedo citado (Pesquera…); si solo “Ribera” → regionOnly.
-   tellability=mild|strong. distinctiveness=typical (NO distinct/rare: es la línea accesible).
-4) Casa seria de DO con pueblo/milla de oro / viñedo propio + línea ALTA (Lleiroso Valbuena, Malleolus, iconos):
-   craft=sound|fine según ESA línea. placeFacts=bottleSpecific con pueblo/paraje.
-   people=named solo con fundador/familia VERIFICABLE. tellability=mild|strong. distinctiveness=typical|distinct.
-5) Boutique íntima con parcela + vínculo humano rico: intimate/rich/magnetic solo con citas reales.
-6) Prohibido: outstanding/rare por marketing; prohibido tratar Resalso/entry o Meiomi-like como fine+distinct; prohibido inventar people=named sin certeza; prohibido castigar a basic+commodity una marca comercial conocida con tipicidad clara.
-
-### Consistencia
-- Si hay evidencia previa y los hechos públicos no cambiaron, REUTILIZA los mismos enums.
-- Corrige evidencia previa SOLO si omitió nombres o lugar concreto públicos VERIFICABLES, o si infló entry→fine.
-- Citas: frases cortas factuales; "" si no hay hecho. No inventes citas.`;
-
-export const CAVATALE_EVIDENCE_RESPONSE_SCHEMA: Record<string, unknown> = {
-  type: "OBJECT",
-  properties: {
-    ratingEvidence: {
-      type: "OBJECT",
-      properties: {
-        craft: {
-          type: "STRING",
-          enum: ["unknown", "basic", "sound", "fine", "outstanding"],
-        },
-        people: {
-          type: "STRING",
-          enum: ["none", "generic", "named", "rich"],
-        },
-        placeFacts: {
-          type: "STRING",
-          enum: ["none", "regionOnly", "bottleSpecific", "intimate"],
-        },
-        tellability: {
-          type: "STRING",
-          enum: ["none", "mild", "strong", "magnetic"],
-        },
-        distinctiveness: {
-          type: "STRING",
-          enum: ["commodity", "typical", "distinct", "rare"],
-        },
-        agingTier: {
-          type: "STRING",
-          enum: ["none", "entry", "aged", "reservaPlus"],
-        },
-        craftCite: { type: "STRING" },
-        peopleCite: { type: "STRING" },
-        placeCite: { type: "STRING" },
-        tellCite: { type: "STRING" },
-        distinctCite: { type: "STRING" },
-      },
-      required: [
-        "craft",
-        "people",
-        "placeFacts",
-        "tellability",
-        "distinctiveness",
-        "agingTier",
-        "craftCite",
-        "peopleCite",
-        "placeCite",
-        "tellCite",
-        "distinctCite",
-      ],
-    },
-  },
-  required: ["ratingEvidence"],
-};
 
 /** Prompt block: explicit rubric + enum checklist (shared by research-wine). */
 export const CAVATALE_RATING_RUBRIC_PROMPT = `## Rating Cavatale v3 — híbrido (reproducible)

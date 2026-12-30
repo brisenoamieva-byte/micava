@@ -239,11 +239,13 @@ export async function geminiGenerateJson(options: {
 
   const usage = parseGeminiUsage(payload);
   if (!res.ok) {
+    // The user sees a plain message; the log says why (quota, overload, key).
+    console.warn("[gemini]", res.status, payload.error?.message?.slice(0, 300) ?? "");
     throw Object.assign(
       new Error(
         "No se pudo completar. Inténtalo en un momento."
       ),
-      { usage }
+      { usage, status: res.status }
     );
   }
 

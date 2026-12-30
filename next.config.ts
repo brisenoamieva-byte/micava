@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: projectRoot,
   },
+  // Nobody may show Cavatale inside another page, and files are only what they say they are.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

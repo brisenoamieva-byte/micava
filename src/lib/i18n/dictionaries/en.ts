@@ -385,7 +385,7 @@ export const en = {
       axisHints: {
         market:
           "Public Vivino / Wine-Searcher consensus (live lookup) — real-world stability anchor.",
-        taste: "Reputation of the line and aging signal — not personal palate.",
+        taste: "How it is made: vines, plot, batch size and aging. Not your personal taste.",
         originality: "How specific the place is and whether it has its own character.",
         story: "Named people and a real human link.",
         table: "How tellable it is at dinner with real facts.",
@@ -402,8 +402,8 @@ export const en = {
         craft: {
           unknown: "No clear signals",
           basic: "Entry / commodity",
-          sound: "Well made, correct typicity",
-          fine: "Clear quality reputation",
+          sound: "Normal level: nothing points higher or lower",
+          fine: "Above the normal level",
           outstanding: "Category reference",
         },
         people: {
@@ -416,7 +416,7 @@ export const en = {
           none: "No place facts",
           regionOnly: "Region / appellation only",
           bottleSpecific: "Vineyard, village, or plot for this bottle",
-          intimate: "Intimate place detail tied to people",
+          intimate: "A specific place, with its own detail",
         },
         tellability: {
           none: "Nothing to tell",
@@ -1263,6 +1263,8 @@ export const en = {
     demoLead: "Four sample bottles. Tap one to read its story.",
     quota: "You already tried Cavatale today. Create your cellar free to keep going.",
     failed: "I couldn’t read that bottle. Try another photo.",
+    storyFailed: "I recognized your bottle but couldn’t tell its story.",
+    retryStory: "Try the story again",
     pendingTitle: "The bottle you scanned in the trial: {name}",
     pendingAdd: "Add to my cellar",
     pendingDismiss: "Not now",

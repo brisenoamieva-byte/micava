@@ -11,7 +11,7 @@ import {
   withKimiDefaults,
 } from "@/lib/kimi-research";
 import {
-  parseCavataleRatingEvidence,
+  parseCavataleRatingEvidenceEnumsOnly,
   parseCavataleRatingParts,
 } from "@/lib/cavatale-rating";
 import { withVerificationDefaults } from "@/lib/rating-verify";
@@ -101,7 +101,7 @@ export function wineFromRow(row: WineRow): Wine {
       vivino: row.vivino,
       cavataleRating: row.cavatale_rating ?? null,
       cavataleParts: parseCavataleRatingParts(row.cavatale_parts),
-      cavataleEvidence: parseCavataleRatingEvidence(row.cavatale_evidence),
+      cavataleEvidence: parseCavataleRatingEvidenceEnumsOnly(row.cavatale_evidence),
       price: row.price,
       priceCurrency: row.price_currency ?? null,
       purchasePrice: row.purchase_price ?? null,
@@ -327,7 +327,7 @@ export function encounterFromRow(row: EncounterRow): Encounter {
     cavataleRating:
       row.cavatale_rating != null ? Number(row.cavatale_rating) : null,
     cavataleParts: parseCavataleRatingParts(row.cavatale_parts),
-    cavataleEvidence: parseCavataleRatingEvidence(row.cavatale_evidence),
+    cavataleEvidence: parseCavataleRatingEvidenceEnumsOnly(row.cavatale_evidence),
     kimiSummary: row.kimi_summary ?? null,
     kimiCuriosity: row.kimi_curiosity ?? null,
     kimiTalkHook: row.kimi_talk_hook ?? null,

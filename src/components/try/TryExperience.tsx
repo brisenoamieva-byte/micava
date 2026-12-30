@@ -26,6 +26,10 @@ import {
 import type { KimiResearch } from "@/lib/kimi-research";
 import type { EncounterDraft, Wine } from "@/lib/types";
 
+function isQuota(err: unknown): boolean {
+  return (err as { status?: number } | null)?.status === 429;
+}
+
 export function TryExperience() {
   const t = useT();
   const { locale } = useLocale();
@@ -35,6 +39,7 @@ export function TryExperience() {
   const [error, setError] = useState<string | null>(null);
   const [identity, setIdentity] = useState<EncounterDraft | null>(null);
   const [research, setResearch] = useState<KimiResearch | null>(null);
+  const [canRetryStory, setCanRetryStory] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const demo = useMemo(() => demoCellarWines(locale), [locale]);
@@ -49,19 +54,33 @@ export function TryExperience() {
     setError(null);
     setResearch(null);
     setIdentity(null);
+    setCanRetryStory(false);
     setBusy("scan");
     track("try_scan_started", { images: urls.length });
     try {
       const next = await tryScanLabel(urls, locale);
       track("try_scan_succeeded");
       setIdentity(next);
-      setBusy("story");
-      const story = await tryResearch(next, locale);
+      await tellStory(next);
+    } catch (err) {
+      setError(isQuota(err) ? t("try.quota") : t("try.failed"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Apart from the scan, so a failed story can be tried again as is. */
+  async function tellStory(bottle: EncounterDraft) {
+    setError(null);
+    setCanRetryStory(false);
+    setBusy("story");
+    try {
+      const story = await tryResearch(bottle, locale);
       track("try_story_succeeded");
       setResearch(story);
     } catch (err) {
-      const status = (err as Error & { status?: number }).status;
-      setError(status === 429 ? t("try.quota") : t("try.failed"));
+      setCanRetryStory(!isQuota(err));
+      setError(isQuota(err) ? t("try.quota") : t("try.storyFailed"));
     } finally {
       setBusy(null);
     }
@@ -118,6 +137,20 @@ export function TryExperience() {
             <p className="mt-4 text-sm text-[var(--wine-deep)]" role="alert">
               {error}
             </p>
+          ) : null}
+          {identity && canRetryStory ? (
+            <div className="mt-3">
+              <p className="text-sm text-ink">
+                {[identity.name, identity.winery].filter(Boolean).join(" · ")}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary mt-3 min-h-[48px] w-full text-base"
+                onClick={() => void tellStory(identity)}
+              >
+                {t("try.retryStory")}
+              </button>
+            </div>
           ) : null}
           {identity && research ? (
             <article className="mt-5 rounded-[14px] border border-[rgba(110,31,44,0.18)] bg-[rgba(110,31,44,0.04)] p-4">

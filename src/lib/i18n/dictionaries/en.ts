@@ -609,6 +609,8 @@ export const en = {
     savedOnCard: "Saved on your card",
     savedOnCardMany: "Saved on your card · {count} matching bottles",
     priceVerifyFailed: "Could not verify the price.",
+    priceNoteLocal: "Usual price in stores in your country. It may vary.",
+    priceNoteIntl: "Reference price from other countries. Yours may vary.",
     priceSourceLocal: "local market",
     priceSourceIntl: "international",
     priceSourceResearch: "story / market",
@@ -683,7 +685,7 @@ export const en = {
     researchBusy:
       "Things are busy right now. Wait a moment and try again.",
     unexpectedFormat: "The reply came back in an unexpected format. Try again.",
-    tooManyRequests: "Too many requests. Wait a moment and retry.",
+    tooManyRequests: "Too many requests in a row. Wait a few minutes. If you made a lot today, come back tomorrow.",
     couldNotIdentify:
       "Couldn’t identify the wine with confidence. Complete or correct by hand.",
     confHigh: "High confidence",

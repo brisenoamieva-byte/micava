@@ -129,8 +129,6 @@ export const ALL_WINE_PAGES: readonly WinePage[] = [
   },
   {
     slug: "san-roman-prima-2020",
-    // Remove when Bottle Stories No. 003 is on Instagram (planned for January 2027).
-    hidden: true,
     name: "Prima",
     winery: "San Román",
     vintage: 2020,

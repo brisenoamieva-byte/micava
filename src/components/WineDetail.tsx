@@ -1082,8 +1082,7 @@ function WineDetailView({
               {wine.kimiPrice != null &&
               (wine.kimiPriceSource ||
                 wine.kimiPriceConfidence ||
-                wine.kimiPriceCheckedAt ||
-                wine.kimiPriceNotes) ? (
+                wine.kimiPriceCheckedAt) ? (
                 <p className="text-xs text-ink-soft">
                   {[
                     wine.kimiPriceSource === "international"
@@ -1102,9 +1101,6 @@ function WineDetailView({
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  {wine.kimiPriceNotes ? (
-                    <span className="mt-0.5 block">{wine.kimiPriceNotes}</span>
-                  ) : null}
                 </p>
               ) : null}
               {onSaveVerifiedPrice ? (

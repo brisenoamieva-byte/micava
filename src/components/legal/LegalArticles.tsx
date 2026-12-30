@@ -345,7 +345,7 @@ export function PrivacyArticle() {
     return (
       <Shell
         title="Política de privacidad"
-        updated="Última actualización: 25 de julio de 2026"
+        updated="Última actualización: 30 de diciembre de 2026"
         footer={
           <Link href="/" className="underline-offset-2 hover:underline">
             ← Volver al inicio
@@ -381,8 +381,18 @@ export function PrivacyArticle() {
               mapa) pueden verlos quienes tengan tu link.
             </li>
             <li>
-              <strong className="text-ink">Uso técnico:</strong> lo necesario
-              para operar el servicio. No vendemos tu información.
+              <strong className="text-ink">Uso de la app:</strong> qué
+              pantallas y funciones se usan (por ejemplo, abrir la prueba o
+              contar una historia), el idioma, de qué sitio llegaste y un
+              número al azar guardado en tu navegador. Si tienes sesión, se
+              asocia a tu cuenta. No guardamos ahí el nombre de tus vinos, y tu
+              dirección IP solo queda como un código. Si tu navegador pide no
+              ser rastreado (Do Not Track), no registramos nada de esto.
+            </li>
+            <li>
+              <strong className="text-ink">Límites diarios:</strong> contamos
+              las consultas de IA por día, por cuenta o por conexión, para
+              evitar abusos.
             </li>
           </ul>
         </Section>
@@ -391,7 +401,7 @@ export function PrivacyArticle() {
             <li>Crear y mantener tu cuenta y tu cava.</li>
             <li>Generar historias y valoraciones con IA a partir de los datos que indiques.</li>
             <li>Si activaste la cava pública, mostrar tu perfil y tus vinos a quien tenga el link. El correo no se muestra.</li>
-            <li>Mejorar la seguridad y el funcionamiento del producto.</li>
+            <li>Entender qué funciones sirven, y mejorar la seguridad y el funcionamiento del producto.</li>
             <li>Escribirte sobre el servicio cuando haga falta, por ejemplo para recuperar la contraseña.</li>
           </ul>
         </Section>
@@ -415,6 +425,24 @@ export function PrivacyArticle() {
             Usamos proveedores para alojar la app y la base de datos. Tus datos
             quedan asociados a tu cuenta, con controles de acceso. Las fotos de
             etiquetas se guardan en el almacenamiento de tu cuenta.
+          </p>
+          <ul className="list-disc space-y-1.5 pl-5 text-ink-soft">
+            <li><strong className="text-ink">Vercel</strong> aloja la app y <strong className="text-ink">Supabase</strong> la base de datos, las cuentas y las fotos.</li>
+            <li>
+              <strong className="text-ink">Google (Gemini) y Moonshot AI (Kimi)</strong>{" "}
+              leen las fotos de etiquetas que escaneas y escriben las historias,
+              precios, calificaciones y maridajes. Reciben la foto o los datos
+              del vino, el país para el precio y lo que escribas al corregir una
+              historia o pedir un maridaje. No les enviamos tu nombre ni tu
+              correo, así que no los escribas ahí. Estos proveedores pueden
+              procesar los datos fuera de tu país.
+            </li>
+            <li><strong className="text-ink">FormSubmit</strong> nos entrega por correo los avisos de cuentas nuevas y los mensajes que nos escribes. Recibe tu nombre, tu correo y el mensaje.</li>
+          </ul>
+          <p className="text-ink-soft">
+            La ficha de un vino (historia, fuentes, calificación y precio de
+            mercado) puede reutilizarse cuando otra persona consulta el mismo
+            vino. No incluye tu nombre, tus notas ni lo que pagaste.
           </p>
         </Section>
         <Section heading="6. Compartición">
@@ -465,7 +493,7 @@ export function PrivacyArticle() {
   return (
     <Shell
       title="Privacy policy"
-      updated="Last updated: July 25, 2026"
+      updated="Last updated: December 30, 2026"
       footer={
         <Link href="/" className="underline-offset-2 hover:underline">
           ← Back home
@@ -500,8 +528,17 @@ export function PrivacyArticle() {
             map) can be seen by anyone with your link.
           </li>
           <li>
-            <strong className="text-ink">Technical use:</strong> what we need to
-            run the service. We do not sell your information.
+            <strong className="text-ink">App use:</strong> which screens and
+            features are used (for example, opening the trial or telling a
+            story), your language, the site you came from, and a random number
+            kept in your browser. If you are signed in, it is linked to your
+            account. We do not record the names of your wines there, and your
+            IP address is only kept as a code. If your browser asks not to be
+            tracked (Do Not Track), we record none of this.
+          </li>
+          <li>
+            <strong className="text-ink">Daily limits:</strong> we count AI
+            requests per day, per account or connection, to prevent abuse.
           </li>
         </ul>
       </Section>
@@ -510,7 +547,7 @@ export function PrivacyArticle() {
           <li>To create and keep your account and your cellar.</li>
           <li>To generate AI stories and ratings from the bottle details you provide.</li>
           <li>If you made the cellar public, to show your profile and wines to anyone with the link. Your email is not shown.</li>
-          <li>To keep the product secure and working.</li>
+          <li>To learn which features help, and to keep the product secure and working.</li>
           <li>To write to you about the service when needed, for example to reset a password.</li>
         </ul>
       </Section>
@@ -534,6 +571,24 @@ export function PrivacyArticle() {
           We use providers to host the app and the database. Your data stays
           tied to your account, with access controls. Label photos are stored
           with your account.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5 text-ink-soft">
+          <li><strong className="text-ink">Vercel</strong> hosts the app, and <strong className="text-ink">Supabase</strong> the database, accounts, and photos.</li>
+          <li>
+            <strong className="text-ink">Google (Gemini) and Moonshot AI (Kimi)</strong>{" "}
+            read the label photos you scan and write the stories, prices,
+            ratings, and pairings. They receive the photo or the wine’s
+            details, the country for the price, and what you type when you
+            correct a story or ask for a pairing. We do not send them your name
+            or email, so please don’t type them there. These providers may
+            process the data outside your country.
+          </li>
+          <li><strong className="text-ink">FormSubmit</strong> emails us the notices of new accounts and the messages you write to us. It receives your name, email, and message.</li>
+        </ul>
+        <p className="text-ink-soft">
+          A wine’s record (story, sources, rating, and market price) may be
+          reused when someone else looks up the same wine. It does not include
+          your name, your notes, or what you paid.
         </p>
       </Section>
       <Section heading="6. Sharing">

@@ -60,6 +60,12 @@ const TRY_HEADER = "x-cavatale-try";
  */
 const TRY_LIMITS = { scan: 2, story: 3 } as const;
 export type TryStep = keyof typeof TRY_LIMITS;
+/**
+ * Per signed-in person and day: far above normal use, only there so one account
+ * cannot run up the AI bill. "Actualizar cava" asks once per bottle, so stories
+ * and other lookups leave room for a big cellar.
+ */
+const USER_LIMITS = { scan: 80, story: 200, other: 200 } as const;
 
 export function tryIpHash(ip: string, salt = process.env.TRY_HASH_SALT || "cavatale"): string {
   return createHash("sha256").update(ip + salt).digest("hex").slice(0, 16);
@@ -70,16 +76,20 @@ export function tryDailyCap(raw = process.env.TRY_DAILY_CAP): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 300;
 }
 
+/** Null when the count itself failed. */
 async function consumeTryQuota(
   supabase: Awaited<ReturnType<typeof createClient>>,
   hash: string,
   limit: number
-): Promise<boolean> {
+): Promise<boolean | null> {
   const { data, error } = await supabase.rpc("consume_try_quota", {
     p_hash: hash,
     p_limit: limit,
   });
-  if (error) return false;
+  if (error) {
+    console.warn("[quota] check failed", error.message);
+    return null;
+  }
   return data === true;
 }
 
@@ -128,6 +138,22 @@ export async function guardKimiApi(
         }
       } else {
         userId = user.id;
+        const kind = opts?.tryStep ?? "other";
+        const left = await consumeTryQuota(
+          supabase,
+          `user:${tryIpHash(user.id)}:${kind}`,
+          USER_LIMITS[kind]
+        );
+        // If the count fails, a signed-in person can still use their cellar.
+        if (left === false) {
+          return {
+            ok: false,
+            response: NextResponse.json(
+              { error: "Llegaste al máximo de consultas de hoy. Vuelve mañana." },
+              { status: 429 }
+            ),
+          };
+        }
       }
     } catch {
       return {

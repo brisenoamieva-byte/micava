@@ -597,6 +597,8 @@ export const es = {
     savedOnCard: "Guardado en tu ficha",
     savedOnCardMany: "Guardado en tu ficha · {count} botellas iguales",
     priceVerifyFailed: "No se pudo verificar el precio.",
+    priceNoteLocal: "Precio habitual en tiendas de tu país. Puede variar.",
+    priceNoteIntl: "Precio de referencia en otros países. En el tuyo puede variar.",
     priceSourceLocal: "mercado local",
     priceSourceIntl: "internacional",
     priceSourceResearch: "historia / mercado",
@@ -671,7 +673,7 @@ export const es = {
     researchBusy:
       "Ahora hay mucha demanda. Espera un momento e intenta de nuevo.",
     unexpectedFormat: "La respuesta vino en un formato inesperado. Reintenta.",
-    tooManyRequests: "Demasiadas consultas. Espera un momento y reintenta.",
+    tooManyRequests: "Demasiadas consultas seguidas. Espera unos minutos. Si ya hiciste muchas hoy, vuelve mañana.",
     couldNotIdentify:
       "No identifiqué el vino con certeza. Completa o corrige a mano.",
     confHigh: "Alta confianza",

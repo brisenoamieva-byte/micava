@@ -55,9 +55,11 @@ export function UnsavedBottleFacts({ identity, research }: Props) {
         )}
         <DrinkWindowBadge wine={identity} size="md" />
       </div>
-      {price != null && research.kimiPriceNotes ? (
+      {price != null ? (
         <p className="text-xs leading-relaxed text-ink-soft">
-          {research.kimiPriceNotes}
+          {research.kimiPriceSource === "international"
+            ? t("wine.priceNoteIntl")
+            : t("wine.priceNoteLocal")}
         </p>
       ) : null}
 

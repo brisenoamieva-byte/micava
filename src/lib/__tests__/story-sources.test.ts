@@ -10,10 +10,13 @@ import {
   isUnreadable,
   isOfficialSite,
   keepSupported,
+  namesSisterWine,
+  pickPassages,
   quoteIsIn,
   splitSentences,
   storyWeight,
   unsupportedTerms,
+  wineTerms,
   type SourcePage,
 } from "@/lib/story-sources";
 import { isPublicPageUrl, parseStorySources } from "@/lib/story-source-link";
@@ -120,6 +123,95 @@ describe("checking a story against its sources", () => {
   });
 });
 
+describe("the wine itself, not only its winery", () => {
+  const diablo = { name: "Diablo Dark Red", winery: "Concha y Toro", region: "Maule", country: "Chile", grape: "Syrah, Malbec", vintage: 2021 };
+  const company: SourcePage = {
+    title: "Our history",
+    url: "https://conchaytoro.com/en/our-history/",
+    text: "Concha y Toro was born in 1883. We are present in over 130 countries.",
+  };
+  const press: SourcePage = {
+    title: "Diablo launch",
+    url: "https://example.com/diablo",
+    text: "Concha y Toro is launching Diablo. The blend is aged for six months, six weeks and six days in homage to its namesake. Diablo is sold in 40 countries.",
+    wine: true,
+  };
+  const quoted = async (summary: string, quote: string) =>
+    (await keepSupported({
+      story: { kimiSummary: summary, kimiCuriosity: null, kimiTalkHook: null },
+      wine: diablo,
+      pages: [press, company],
+      ask: async () => JSON.stringify({ checks: [{ n: 1, supported: true, quote }] }),
+    }))?.kimiSummary ?? null;
+
+  it("knows which words name the wine", () => {
+    expect(wineTerms(diablo)).toEqual(["diablo"]);
+    expect(wineTerms({ name: "Emilio Moro", winery: "Emilio Moro" })).toEqual([]);
+    expect(wineTerms({ name: "Casa Madero 3V", winery: "Casa Madero" })).toEqual(["3v"]);
+  });
+
+  it("does not give the company's figures to the wine or its brand", async () => {
+    const quote = "We are present in over 130 countries";
+    expect(await quoted("Es la versión menos convencional de una marca que vende en más de 130 países.", quote)).toBeNull();
+    const fair = "Concha y Toro, la empresa que lo hace, está presente en más de 130 países del mundo.";
+    expect(await quoted(fair, quote)).toBe(fair);
+    const own = "Este vino, Diablo, se vende ya en 40 países, según contó la prensa en su lanzamiento.";
+    expect(await quoted(own, "Diablo is sold in 40 countries")).toBe(own);
+  });
+
+  it("does not repeat a sales rank without its year", async () => {
+    const quote = "Concha y Toro is launching Diablo";
+    expect(await quoted("Este vino se ha convertido en el tinto de mezcla chileno más vendido en su mercado principal.", quote)).toBeNull();
+    expect(await quoted("Diablo has become the No. 1 selling Chilean red blend in the market where it was launched first.", quote)).toBeNull();
+  });
+
+  it("drops a curiosity that says the summary again", async () => {
+    const quote = "aged for six months, six weeks and six days";
+    const summary = "Diablo pasa por barricas de roble durante exactamente seis meses, seis semanas y seis días, un guiño a su nombre.";
+    const run = async (kimiCuriosity: string) =>
+      (await keepSupported({
+        story: { kimiSummary: summary, kimiCuriosity, kimiTalkHook: null },
+        wine: diablo,
+        pages: [press, company],
+        ask: async () => JSON.stringify({ checks: [{ n: 1, supported: true, quote }, { n: 2, supported: true, quote: "Concha y Toro was born in 1883" }] }),
+      }))?.kimiCuriosity;
+    expect(await run("Este vino tiene una crianza que dura exactamente seis meses, seis semanas y seis días en barricas.")).toBeNull();
+    expect(await run("El proceso de crianza se calcula de forma exacta en seis meses, seis semanas y seis días con distintos tuestes.")).toBeNull();
+    expect(await run("Concha y Toro nació en 1883.")).toBe("Concha y Toro nació en 1883.");
+  });
+
+  it("does not pin another year's blend on this vintage", async () => {
+    const quote = "aged for six months, six weeks and six days";
+    expect(await quoted("La añada 2021 de Diablo se crió seis meses, seis semanas y seis días, un guiño a su nombre.", quote)).toBeNull();
+    const plain = "Diablo se cría seis meses, seis semanas y seis días, un guiño de la bodega a su propio nombre.";
+    expect(await quoted(plain, quote)).toBe(plain);
+  });
+
+  it("tells a sister wine apart", () => {
+    expect(namesSisterWine("Casillero del Diablo Dark Red Blend", diablo)).toBe(true);
+    expect(namesSisterWine("Diablo, a nod to Casillero del Diablo", diablo)).toBe(false);
+    expect(namesSisterWine("La crianza de Diablo", diablo)).toBe(false);
+  });
+
+  it("keeps how the wine is made even in a long page", () => {
+    const filler = Array.from({ length: 60 }, (_, i) => `The company opened its office number ${i} in 1990, and the family was proud of that day.`);
+    const aging = "Aged in American and French oak, for 6 months, 6 weeks and 6 days.";
+    expect(pickPassages([...filler, aging], ["concha", "toro"])).not.toContain(aging);
+    expect(pickPassages([...filler, aging], ["concha", "toro"], ["diablo"])).toContain(aging);
+  });
+
+  it("opens the wine's own page although the winery has many", async () => {
+    const urls = ["https://conchaytoro.com/a", "https://conchaytoro.com/b", "https://conchaytoro.com/c", "https://conchaytoro.com/en/vinos/diablo/", "https://shop.example.com/casillero-del-diablo-dark-red"];
+    search.mockResolvedValue(urls.map((url, i) => ({ title: `Page ${i}`, url, snippet: "" })));
+    const text = `Concha y Toro makes Diablo in Maule. ${"The winery was founded in 1883 by the family. ".repeat(8)}`;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(`<p>${text}</p>`, { headers: { "content-type": "text/html" } })));
+    const pages = await gatherStorySources({ apiKey: "k", wine: diablo });
+    vi.unstubAllGlobals();
+    expect(pages?.[0].url).toBe(urls[3]);
+    expect(pages?.map((p) => p.url)).not.toContain(urls[4]);
+  });
+});
+
 describe("text helpers", () => {
   it("accepts translated words but not other names", () => {
     expect(unsupportedTerms("Se sirvió en la Unificación de Italia.", lanPage.text)).toEqual([]);
@@ -137,6 +229,9 @@ describe("text helpers", () => {
     expect(htmlToBlocks("<nav>Menu</nav><script>x()</script><p>Vi&ntilde;edo &amp; bodega</p>")).toEqual([
       "Viñedo & bodega",
     ]);
+  });
+  it("ignores markup hidden inside attributes", () => {
+    expect(htmlToBlocks(`<table data-mw='{"x":"<b>junk</b>"}'><tr><td>Founded in 1883</td></tr></table>`)).toEqual(["Founded in 1883"]);
   });
   it("values a full story over a short one, and one without accents least", () => {
     const full = { kimiSummary: "Una. Dos.", kimiCuriosity: "Tres.", kimiTalkHook: null };

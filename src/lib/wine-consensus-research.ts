@@ -6,6 +6,7 @@
 import { extractJsonObject } from "@/lib/scan-label";
 import { kimiChatWithWebSearch } from "@/lib/kimi-web-search";
 import type { KimiTokenUsage } from "@/lib/kimi-usage";
+import { mentions, wineWithWinery } from "@/lib/wine-search-terms";
 
 const MODEL = process.env.KIMI_MODEL?.trim() || "kimi-k2.6";
 export const CONSENSUS_RESEARCH_MAX_ROUNDS = 3;
@@ -161,6 +162,18 @@ function emptyResult(
   };
 }
 
+/** Short query that ranks this wine's own Vivino page, not its siblings. */
+export function buildVivinoSearchQuery(wine: WineConsensusIdentity): string {
+  return [
+    wineWithWinery(wine.name, wine.winery),
+    wine.region && !mentions(wine.name, wine.region) ? wine.region : "",
+    wine.vintage != null ? String(wine.vintage) : "",
+    "Vivino rating",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
  * Look up public market ratings for a bottle (Vivino + Wine-Searcher).
  */
@@ -188,6 +201,7 @@ export async function researchWineMarketConsensus(options: {
     ]
       .filter(Boolean)
       .join(" "),
+    extraSearchQueries: [buildVivinoSearchQuery(wine)],
   });
 
   if (!result.content) {

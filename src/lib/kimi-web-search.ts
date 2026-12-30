@@ -161,6 +161,8 @@ export async function kimiChatWithWebSearch(options: {
   maxTokens?: number;
   /** Query used for the public web search behind this answer. */
   searchQuery?: string;
+  /** More queries whose results go into the same single model call. */
+  extraSearchQueries?: string[];
 }): Promise<KimiWebSearchResult> {
   const {
     apiKey,
@@ -169,13 +171,25 @@ export async function kimiChatWithWebSearch(options: {
     user,
     maxTokens = 2048,
     searchQuery,
+    extraSearchQueries = [],
   } = options;
 
-  const query = (searchQuery?.trim() || user).slice(0, 300);
+  const queries = [
+    ...new Set(
+      [searchQuery?.trim() || user, ...extraSearchQueries]
+        .map((q) => q.trim().slice(0, 300))
+        .filter(Boolean)
+    ),
+  ];
   let usage: KimiTokenUsage | null = null;
 
   try {
-    const searchJson = await runWebSearch(apiKey, query);
+    const searches = await Promise.all(
+      queries.map(async (query) => {
+        const json = await runWebSearch(apiKey, query);
+        return `Resultados de búsqueda web para «${query}»:\n${json}`;
+      })
+    );
     const payload = await kimiRequest(apiKey, {
       model,
       thinking: { type: "disabled" },
@@ -187,8 +201,7 @@ export async function kimiChatWithWebSearch(options: {
           role: "user",
           content: `${user}
 
-Resultados de búsqueda web para «${query}»:
-${searchJson}
+${searches.join("\n\n")}
 
 Usa solo estos resultados. Responde AHORA con el JSON final pedido. Si no alcanzan para un dato fiable, usa null. No inventes. Sin markdown.`,
         },

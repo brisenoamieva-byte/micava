@@ -9,6 +9,7 @@ import { kimiChatWithWebSearch } from "@/lib/kimi-web-search";
 import type { KimiTokenUsage } from "@/lib/kimi-usage";
 import { addKimiUsage } from "@/lib/kimi-usage";
 import type { MarketGeo } from "@/lib/market-geo";
+import { mentions, wineWithWinery } from "@/lib/wine-search-terms";
 
 const MODEL = process.env.KIMI_MODEL?.trim() || "kimi-k2.6";
 /**
@@ -135,8 +136,8 @@ export function buildWinePriceSearchQuery(
   if (market.isMexico) {
     // A long catalog query ranks Vivino/USD pages. Mexico retail needs a short local query.
     return [
-      wine.name,
-      wine.aging,
+      wineWithWinery(wine.name, wine.winery),
+      wine.aging && !mentions(wine.name, wine.aging) ? wine.aging : "",
       wine.vintage != null ? String(wine.vintage) : "",
       "750 ml precio MXN",
     ]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveMarketGeo } from "@/lib/market-geo";
-import { buildVivinoSearchQuery } from "@/lib/wine-consensus-research";
+import { buildVivinoSearchQueries } from "@/lib/wine-consensus-research";
 import { buildWinePriceSearchQuery } from "@/lib/wine-price-research";
 import { wineWithWinery } from "@/lib/wine-search-terms";
 
@@ -31,9 +31,12 @@ describe("wine search terms", () => {
     expect(buildWinePriceSearchQuery(prima, mexico)).toBe(
       "Prima San Román Bodegas y Viñedos Crianza 2020 750 ml precio MXN"
     );
-    expect(buildVivinoSearchQuery(prima)).toBe(
-      "Prima San Román Bodegas y Viñedos Toro 2020 Vivino rating"
-    );
+    expect(buildVivinoSearchQueries(prima)).toEqual([
+      "Prima San Román Bodegas y Viñedos Vivino community reviews ratings",
+      "Prima San Román Bodegas y Viñedos Toro Vivino community reviews ratings",
+    ]);
+    // Without a region both would be the same search.
+    expect(buildVivinoSearchQueries({ name: "Meiomi", winery: "Meiomi" })).toHaveLength(1);
   });
 
   it("does not repeat aging already in the name", () => {

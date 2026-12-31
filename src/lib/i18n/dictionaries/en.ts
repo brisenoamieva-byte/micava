@@ -1186,6 +1186,17 @@ export const en = {
     deleteConfirm:
       "Delete this unit?\nIts bottles will have no location until you place them elsewhere.",
   },
+  deleteAccount: {
+    menu: "Delete my account",
+    title: "Delete your account",
+    lead: "This deletes your cellar, notes, photos, history, and profile. It can’t be undone. If you want a copy, download your Excel first.",
+    typeWord: "Type {word} to confirm",
+    word: "delete",
+    confirm: "Delete for good",
+    busy: "Deleting…",
+    keep: "Keep my account",
+    failed: "Couldn’t delete the account. Try again, or write to us from Write to Cavatale.",
+  },
   legal: {
     termsTitle: "Terms of use",
     privacyTitle: "Privacy",

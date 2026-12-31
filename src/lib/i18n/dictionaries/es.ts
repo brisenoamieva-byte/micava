@@ -1172,6 +1172,17 @@ export const es = {
     deleteConfirm:
       "¿Eliminar este mueble?\nSus botellas quedarán sin ubicación hasta que las acomodes en otro.",
   },
+  deleteAccount: {
+    menu: "Eliminar mi cuenta",
+    title: "Eliminar tu cuenta",
+    lead: "Se borran tu cava, tus notas, tus fotos, tu historial y tu perfil. No se puede deshacer. Si quieres una copia, descarga antes tu Excel.",
+    typeWord: "Escribe {word} para confirmar",
+    word: "eliminar",
+    confirm: "Eliminar para siempre",
+    busy: "Eliminando…",
+    keep: "Conservar mi cuenta",
+    failed: "No se pudo eliminar la cuenta. Inténtalo otra vez o escríbenos desde Escribe a Cavatale.",
+  },
   legal: {
     termsTitle: "Términos de uso",
     privacyTitle: "Privacidad",

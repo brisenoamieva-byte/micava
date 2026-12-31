@@ -25,6 +25,7 @@ import { WineDetail } from "@/components/WineDetail";
 import { WineFormModal } from "@/components/WineFormModal";
 import { SelectedBottleBar } from "@/components/SelectedBottleBar";
 import { WineList } from "@/components/WineList";
+import { DeleteAccountModal } from "@/components/DeleteAccountModal";
 import { WriteCavataleModal } from "@/components/WriteCavataleModal";
 import { useCellar, wineToDraft } from "@/lib/cellar-store";
 import { useAuth } from "@/lib/auth-store";
@@ -166,6 +167,7 @@ export default function CavaPage() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [shareCavaOpen, setShareCavaOpen] = useState(false);
   const [writeOpen, setWriteOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [shareNudgeStored, setShareNudgeStored] = useLocalStorage(SHARE_NUDGE_KEY);
   /** Hidden until storage is read, so the nudge never flashes. */
   const shareNudgeDismissed =
@@ -1126,6 +1128,18 @@ export default function CavaPage() {
                   >
                     {t("cava.signOut")}
                   </button>
+                  {user ? (
+                    <button
+                      type="button"
+                      className="flex w-full min-h-[48px] items-center rounded-[8px] px-3 text-left text-sm text-ink-soft hover:bg-[rgba(110,31,44,0.06)]"
+                      onClick={() => {
+                        closeMoreMenu();
+                        setDeleteAccountOpen(true);
+                      }}
+                    >
+                      {t("deleteAccount.menu")}
+                    </button>
+                  ) : null}
                 </div>
               </details>
             </div>
@@ -1924,6 +1938,15 @@ export default function CavaPage() {
       <WriteCavataleModal
         open={writeOpen}
         onClose={() => setWriteOpen(false)}
+      />
+      <DeleteAccountModal
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        onDeleted={() => {
+          void signOut().finally(() => {
+            window.location.href = "/";
+          });
+        }}
       />
     </main>
   );

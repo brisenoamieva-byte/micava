@@ -112,6 +112,7 @@ function buildConsensusSystem(): string {
   return `Eres un investigador de calificaciones públicas de vino. Usa web_search.
 Busca SOLO el promedio comunitario Vivino (escala 1–5) y/o el score agregado Wine-Searcher (0–100) de ESTA botella exacta (línea + crianza + uva + cosecha).
 NO inventes números. Misma bodega ≠ misma botella.
+El promedio de Vivino aparece como "Community reviews. 3.8. 17608 ratings" o "3.8 (17608 ratings)" en la página de ESE vino (mira el título y la URL). No uses la nota de un usuario suelto, la de otro vino que salga en la misma página ni el promedio de la bodega. Si hay varias páginas de la misma línea, usa la que tenga más ratings.
 Devuelve SOLO JSON:
 {"vivino":number|null,"wineSearcher100":number|null,"confidence":"high"|"medium"|"low","matchKind":"exact"|"all_vintages"|"wrong_variant"|"unknown","notes":string}
 
@@ -162,16 +163,17 @@ function emptyResult(
   };
 }
 
-/** Short query that ranks this wine's own Vivino page, not its siblings. */
-export function buildVivinoSearchQuery(wine: WineConsensusIdentity): string {
-  return [
-    wineWithWinery(wine.name, wine.winery),
-    wine.region && !mentions(wine.name, wine.region) ? wine.region : "",
-    wine.vintage != null ? String(wine.vintage) : "",
-    "Vivino rating",
-  ]
-    .filter(Boolean)
-    .join(" ");
+/**
+ * Short queries that rank this wine's own Vivino page, not its siblings.
+ * "Community reviews ratings" is how that page words its average: asked for
+ * "rating", the search often returned the page with a snippet that left it out.
+ * The year is left out too, because the average covers every vintage.
+ */
+export function buildVivinoSearchQueries(wine: WineConsensusIdentity): string[] {
+  const bottle = wineWithWinery(wine.name, wine.winery);
+  const region = wine.region && !mentions(wine.name, wine.region) ? wine.region : "";
+  const ask = "Vivino community reviews ratings";
+  return [...new Set([`${bottle} ${ask}`, [bottle, region, ask].filter(Boolean).join(" ")])];
 }
 
 /**
@@ -201,7 +203,7 @@ export async function researchWineMarketConsensus(options: {
     ]
       .filter(Boolean)
       .join(" "),
-    extraSearchQueries: [buildVivinoSearchQuery(wine)],
+    extraSearchQueries: buildVivinoSearchQueries(wine),
   });
 
   if (!result.content) {

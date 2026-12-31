@@ -456,8 +456,11 @@ export function PrivacyArticle() {
         <Section heading="7. Conservación">
           <p className="text-ink-soft">
             Conservamos la información mientras la cuenta esté activa o haga
-            falta para el servicio y la ley. Puedes pedir que eliminemos la
-            cuenta escribiendo a <Mail />.
+            falta para el servicio y la ley. Puedes eliminar tu cuenta en la
+            app (Más, Eliminar mi cuenta) o pedirlo a <Mail />. Se borran tu
+            cava, tus notas, tus fotos, tu historial y tu perfil. Los datos de
+            uso quedan sin relación con tu cuenta, y la ficha compartida de
+            los vinos se conserva.
           </p>
         </Section>
         <Section heading="8. Tus derechos">
@@ -602,8 +605,10 @@ export function PrivacyArticle() {
       <Section heading="7. How long we keep it">
         <p className="text-ink-soft">
           We keep information while the account is active, or as long as the
-          service and the law require. You can ask us to delete the account by
-          writing to <Mail />.
+          service and the law require. You can delete your account in the app
+          (More, Delete my account) or ask for it at <Mail />. Your cellar,
+          notes, photos, history, and profile are deleted. Usage data is no
+          longer tied to your account, and the shared wine records stay.
         </p>
       </Section>
       <Section heading="8. Your rights">

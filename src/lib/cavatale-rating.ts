@@ -172,6 +172,9 @@ export type DistinctivenessLevel =
   | "rare";
 export type AgingTier = "none" | "entry" | "aged" | "reservaPlus";
 
+/** Version of the rules in cavatale-evidence.ts. Shared scores from older rules are worked out again. */
+export const EVIDENCE_RULES = 2;
+
 /** Structured evidence the model must classify; scores are derived in code. */
 export type CavataleRatingEvidence = {
   craft: CraftLevel;
@@ -180,8 +183,8 @@ export type CavataleRatingEvidence = {
   tellability: TellabilityLevel;
   distinctiveness: DistinctivenessLevel;
   agingTier: AgingTier;
-  /** Read from pages and the label. Missing on scores made from model memory. */
-  sourced?: true;
+  /** Rules used to read it from pages and the label. Missing on scores made from model memory. */
+  sourced?: number;
 };
 
 /** Concrete citations that justify high enums (anti-inflation). */
@@ -447,7 +450,8 @@ export function parseCavataleEvidenceRaw(
       tellability,
       distinctiveness,
       agingTier,
-      ...(o.sourced === true ? { sourced: true as const } : {}),
+      // The first version was saved as `true`.
+      ...(o.sourced === true ? { sourced: 1 } : typeof o.sourced === "number" ? { sourced: o.sourced } : {}),
     },
     cites: parseCavataleRatingCites(o),
   };

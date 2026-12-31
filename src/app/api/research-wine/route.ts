@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guardKimiApi } from "@/lib/api-guard";
 import {
   CAVATALE_RATING_RUBRIC_PROMPT,
+  EVIDENCE_RULES,
   attachMarketConsensus,
   computePartsFromEvidence,
   computeCavataleRatingFromParts,
@@ -298,9 +299,15 @@ function finalizeResearch(
   };
 }
 
+/** Last words of the prompt: after pages in another language, the model tends to follow theirs. */
+const LANG_LAST = {
+  es: "\n\n## IDIOMA\nEscribe summary, curiosity, talkHook, pairings y pairingNote en ESPAÑOL, con sus tildes, aunque las fuentes estén en otro idioma. Traduce los hechos; no copies frases en inglés.",
+  en: "\n\n## LANGUAGE\nWrite summary, curiosity, talkHook, pairings and pairingNote in ENGLISH, even if the sources or these instructions are in another language.",
+} as const;
+
 async function callStoryLlm(
   llm: { provider: "gemini" | "kimi"; apiKey: string; model: string },
-  userContent: string,
+  prompt: string,
   locale: "es" | "en",
   marketBlock: string,
   opts?: { temperature?: number; maxTokens?: number }
@@ -310,6 +317,7 @@ async function callStoryLlm(
 > {
   const system =
     SYSTEM + marketBlock + (locale === "en" ? LANG_EN : LANG_ES);
+  const userContent = prompt + LANG_LAST[locale];
 
   if (llm.provider === "gemini") {
     try {
@@ -561,10 +569,10 @@ export async function POST(request: Request) {
   });
   const priceVariant = market.countryCode;
   const storyVariant = [locale, market.countryCode, mode].join(":");
-  // Scores made before they had sources are worked out again.
+  // Scores made without sources, or with older rules, are worked out again.
   const sharedScore = library?.fresh("score") ?? null;
   const savedScore =
-    sharedScore?.locked || sharedScore?.data.evidence?.sourced ? sharedScore.data : null;
+    sharedScore?.locked || sharedScore?.data.evidence?.sourced === EVIDENCE_RULES ? sharedScore.data : null;
   const savedPrice = library?.fresh("price", priceVariant) ?? null;
   // An owner's correction makes the story personal; score and price stay shared.
   // Stories saved before sources existed are written again.

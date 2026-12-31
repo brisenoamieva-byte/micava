@@ -5,14 +5,20 @@
  * ones each time. Now it only points at facts: for each one, literal quotes
  * from the pages or the label. Code checks the quote and applies the same fixed
  * rules to every wine, famous or not. What nobody proves stays at the neutral level.
+ *
+ * Two readings of the same page used to differ in where they cut a quote and in
+ * what they missed. So the rules look at the whole sentence on the page, and
+ * several readings are put together.
  */
 
 import {
+  EVIDENCE_RULES,
   inferAgingTierFromFicha,
   type CavataleRatingEvidence,
 } from "@/lib/cavatale-rating";
 import { geminiGenerateJson, resolveKimiFallback } from "@/lib/gemini";
 import {
+  addKimiUsage,
   KIMI_API_TEMPERATURE,
   parseKimiUsage,
   type KimiTokenUsage,
@@ -23,10 +29,12 @@ import {
   labelText,
   quoteIsIn,
   sourcesText,
+  splitSentences,
+  wineTerms,
   type SourcePage,
   type StoryWine,
 } from "@/lib/story-sources";
-import { words } from "@/lib/wine-search-terms";
+import { mentions, wineryCore, words } from "@/lib/wine-search-terms";
 
 const KIMI_URL = "https://api.moonshot.ai/v1/chat/completions";
 
@@ -72,10 +80,44 @@ function isSmallBatch(quote: string): boolean {
 }
 
 const FOUNDED = /(?:fund|found|establish|\best\b|since|desde|inception)[^.]{0,60}?\b(1\d\d\d)\b/;
-/** A county or a mailing address is not where the wine comes from. */
+const SOIL_TALK = /\bsoils?\b|\bsuelos?\b|\bterroir|\baltitud|\belevation|above sea level|sobre el nivel del mar|\bmsnm\b/;
+
+/** A mailing address is not where the wine comes from. */
 const PLACE_CONTEXT =
-  /vine|\bvin[aeio]|vinedo|vign|estate|finca|hacienda|bodega|winery|cellar|cantina|chateau|parcel|grape|\buvas?\b|\bfund|\bfound|\bnacio|\bborn\b|\blocated|\bsituated|\bubicad|headquarter/;
-const WIDE_AREA = /\bcount(y|ies)\b|\bcondados?\b|\bprovinc/;
+  /vine|\bvin[aeio]|vinedo|vign|estate|finca|hacienda|bodega|winery|cellar|cantina|chateau|parcel|grape|\buvas?\b|\bfund|\bfound|\bnacio|\bborn\b|\blocated|\bsituated|\bnestled|\bclose to\b|\bnear\b|\bubicad|\bcerca de\b|\bjunto a\b|\bvillage|\btown\b|\bpueblo\b|headquarter/;
+const WIDE_WORDS = /^(valley|valle|region|county|condado|province|provincia|do|doc|docg|doca|de|del|la|el|the|of)$/;
+
+/** "Sonoma and Monterey counties": the name itself is a county or a province. */
+function isWideArea(name: string[], quote: string): boolean {
+  const said = words(quote).join(" ");
+  const own = name.join(" ");
+  return new RegExp(
+    `\\b${own} ((and|y) (\\w+ ){1,2})?(county|counties|province)\\b|\\b(county|province|condado|provincia) (of |de |del )?${own}\\b`
+  ).test(said);
+}
+
+/** The sentence a quote was taken from, so where the model cut it changes nothing. */
+function wholeSentence(quote: string, blocks: string[][]): string {
+  const parts = quote.split(/\.{3}|…/).map((p) => words(p).join(" ")).filter(Boolean);
+  const has = (text: string) => {
+    const said = ` ${words(text).join(" ")} `;
+    return parts.every((p) => said.includes(` ${p} `));
+  };
+  for (const span of [1, 2]) {
+    for (const block of blocks) {
+      for (let i = 0; i + span <= block.length; i++) {
+        const text = block.slice(i, i + span).join(" ");
+        // A list without punctuation is not a sentence.
+        if (has(text) && words(text).length <= 80) return text;
+      }
+    }
+  }
+  return quote;
+}
+
+/** "Talento, the name of our first wine" is not why this one has its name. */
+const NAMES_ITS_SUBJECT =
+  /\bth(is|e) wine\b|\b(este|el) vino\b|\b(the name|el nombre)\b(?! (of|de) (our|another|nuestr|otr))|\b(its|su) (name|nombre)\b|\bnamesake\b|\bit (is|was) (named|called)|\bse llam/;
 
 const HUMAN_LINK =
   /\bfamil|\bfamigli|\bfund(o|a|ad)|\bfond|\bfound(ed|er|ing)|\bestablish|\bcreat|\bcreo\b|\bhij[oa]|\bpadres?\b|\bmadre\b|\bniet|\babuel|\bherman|\bsons?\b|\bdaughter|\bfather|\bmother|\bbrother|\bsister|\bgrand|\bwife\b|\bhusband\b|\bespos|\bgenera[ct]i|\bgenerazion|\bfigli|\bfratell|\bfils\b|\bpere\b|\bfilh/;
@@ -98,18 +140,27 @@ export function levelsFromFacts(
   wine: StoryWine,
   evidence: string
 ): CavataleRatingEvidence {
+  const blocks = evidence.split("\n").map(splitSentences);
+  const inFull = (quote: string) => plain(wholeSentence(quote, blocks));
   const real = (quotes: string[] | undefined) =>
-    (quotes ?? []).filter((q) => quoteIsIn(q, evidence)).map(plain);
+    (quotes ?? []).filter((q) => quoteIsIn(q, evidence)).map(inFull);
   const named = (list: Named[] | undefined) =>
     (list ?? [])
       .filter(({ name, quote }) => {
         const inQuote = ` ${words(quote).join(" ")} `.includes(` ${words(name).join(" ")} `);
         return words(name).length > 0 && inQuote && quoteIsIn(quote, evidence);
       })
-      .map(({ name, quote }) => ({ name: words(name), quote: plain(quote) }));
+      .map(({ name, quote }) => ({ name: words(name), quote: inFull(quote) }));
+  const core = wineryCore(wine.winery).join(" ");
+  const terms = wineTerms(wine).join(" ");
+  const isOurs = (quote: string) =>
+    NAMES_ITS_SUBJECT.test(quote) || mentions(quote, core) || mentions(quote, terms);
   const fact = (key: Fact) =>
     real(found[key]).some(
-      (quote) => FACT_RULES[key].test(quote) && (key !== "limited" || isSmallBatch(quote))
+      (quote) =>
+        FACT_RULES[key].test(quote) &&
+        (key !== "limited" || isSmallBatch(quote)) &&
+        (key !== "nameOrigin" || isOurs(quote))
     );
 
   const winery = words(wine.winery ?? "");
@@ -127,9 +178,15 @@ export function levelsFromFacts(
     );
 
   const wide = words(`${wine.region ?? ""} ${wine.country ?? ""}`);
+  // Soil words are plain to see, so no reading has to notice them.
+  const soil =
+    fact("soil") || blocks.some((block) => block.some((s) => SOIL_TALK.test(plain(s)) && FACT_RULES.soil.test(plain(s))));
+
   const place = named(found.places).some(
     ({ name, quote }) =>
-      !name.every((w) => wide.includes(w)) && PLACE_CONTEXT.test(quote) && !WIDE_AREA.test(quote)
+      !name.every((w) => wide.includes(w) || WIDE_WORDS.test(w)) &&
+      PLACE_CONTEXT.test(quote) &&
+      !isWideArea(name, quote)
   );
 
   // A century or more of history is a story in itself.
@@ -141,12 +198,12 @@ export function levelsFromFacts(
   return {
     craft: special ? "fine" : "sound",
     people,
-    placeFacts: !place ? "regionOnly" : fact("soil") ? "intimate" : "bottleSpecific",
+    placeFacts: !place ? "regionOnly" : soil ? "intimate" : "bottleSpecific",
     tellability:
       stories === 3 ? "magnetic" : stories > 0 ? "strong" : place || people !== "none" ? "mild" : "none",
     distinctiveness: fact("method") ? "distinct" : "typical",
     agingTier: inferAgingTierFromFicha(aging),
-    sourced: true,
+    sourced: EVIDENCE_RULES,
   };
 }
 
@@ -268,8 +325,20 @@ async function readFacts(
   }
 }
 
+/** Everything any reading found. Each quote is still checked on its own. */
+export function joinFacts(readings: FactQuotes[]): FactQuotes {
+  return {
+    ...Object.fromEntries(LISTS.map((key) => [key, readings.flatMap((r) => r[key] ?? [])])),
+    people: readings.flatMap((r) => r.people ?? []),
+    places: readings.flatMap((r) => r.places ?? []),
+  };
+}
+
+/** One reading overlooks facts now and then. Kimi takes few calls a minute, so it reads once. */
+const GEMINI_READINGS = 3;
+
 /**
- * Reads the pages once and turns what they prove into levels.
+ * Reads the pages and turns what they prove into levels.
  * `pages` null means the search failed: no evidence, so no new score.
  */
 export async function classifyEvidence(options: {
@@ -287,7 +356,12 @@ ${labelText(wine)}
 ## Fuentes
 ${pages.length > 0 ? sourcesText(pages) : "No se encontraron fuentes: usa solo la ficha."}`;
 
-  let { found, usage } = await readFacts(llm, userText);
+  const readings = await Promise.all(
+    Array.from({ length: llm.provider === "gemini" ? GEMINI_READINGS : 1 }, () => readFacts(llm, userText))
+  );
+  const good = readings.flatMap((r) => (r.found ? [r.found] : []));
+  let found = good.length > 0 ? joinFacts(good) : null;
+  let usage = readings.reduce<Usage>((sum, r) => addKimiUsage(sum, r.usage), null);
   const kimi = !found && llm.provider === "gemini" ? resolveKimiFallback() : null;
   if (kimi) ({ found, usage } = await readFacts(kimi, userText));
   return { evidence: found && levelsFromFacts(found, wine, known), usage };

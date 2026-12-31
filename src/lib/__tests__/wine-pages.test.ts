@@ -5,10 +5,11 @@ import sitemap from "@/app/sitemap";
 import { ALL_WINE_PAGES, findWinePage, WINE_PAGES, winePageLabel } from "@/data/wine-pages";
 import { computeCavataleRatingFromParts } from "@/lib/cavatale-rating";
 
-const sql = readFileSync(
-  path.join(process.cwd(), "supabase/migrations/026_wine_library.sql"),
-  "utf8"
-);
+const migration = (file: string) =>
+  readFileSync(path.join(process.cwd(), "supabase/migrations", file), "utf8");
+// Prima's first score was replaced in 027.
+const sql =
+  migration("026_wine_library.sql").replaceAll('{"rating":3.5,', "") + migration("027_prima_score.sql");
 
 describe("public wine pages", () => {
   it.each(ALL_WINE_PAGES.map((w) => [w.slug, w] as const))("%s is consistent", (_slug, w) => {

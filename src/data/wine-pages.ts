@@ -29,7 +29,7 @@ export type WinePage = {
   hidden?: boolean;
   /** Date a person last checked the page (ISO). */
   reviewedAt: string;
-  /** Same score as the locked record in migration 026. */
+  /** Same score as the locked record in migrations 026 and 027. */
   rating: number;
   parts: CavataleRatingParts;
   en: WinePageText;
@@ -134,17 +134,17 @@ export const ALL_WINE_PAGES: readonly WinePage[] = [
     vintage: 2020,
     photo: "/wines/san-roman-prima-2020.jpg",
     reviewedAt: "2026-12-30",
-    rating: 3.5,
-    parts: { market: 3.8, taste: 3.5, originality: 2, story: 3.5, table: 4.5 },
+    rating: 4.2,
+    parts: { market: 3.8, taste: 4.5, originality: 5, story: 4.5, table: 4.5 },
     en: {
       title: "Whose cousin is this wine?",
       place: "DO Toro · Pedrosa del Rey, Spain",
       description:
-        "In Spanish, prima is a female cousin. The story behind Prima 2020, the younger relative of San Román.",
+        "In Spanish, prima is a female cousin. The story behind Prima 2020, from the García family’s vineyards in Toro.",
       photoAlt: "Bottle of Prima 2020 from Toro beside a glass of red wine",
       story: [
-        "In Spanish, prima is a female cousin. One wine merchant introduced it that way, as the junior partner of San Román, the García family’s big red from Toro. We haven’t found the winery itself explaining the name.",
-        "The first vintage was 2003. The idea came from Eduardo García, son of Mariano García, who made wine at Vega Sicilia for thirty years. Eduardo wanted a fresher, younger Toro.",
+        "In Spanish, prima is a female cousin. One of its first merchants introduced it that way, as family of San Román, the Garcías’ great red from Toro. We haven’t found the winery itself explaining the name.",
+        "The first vintage was 2003. The idea came from Eduardo García, son of Mariano García, who made wine at Vega Sicilia for thirty years. Eduardo wanted a fresh, lively Toro. Its vines are 20 to 50 years old.",
         "“I adore the vivid force of the vines in Toro,” he told Wine Spectator in 2010.",
       ],
       grapes: "Tinta de Toro (Tempranillo) with Garnacha",
@@ -157,11 +157,11 @@ export const ALL_WINE_PAGES: readonly WinePage[] = [
       title: "¿De quién es prima este vino?",
       place: "DO Toro · Pedrosa del Rey, España",
       description:
-        "La historia de Prima 2020, la pariente joven de San Román, el gran tinto de Toro de la familia García.",
+        "La historia de Prima 2020, un tinto de los viñedos de la familia García en Toro.",
       photoAlt: "Botella de Prima 2020, de Toro, junto a una copa de vino tinto",
       story: [
-        "Un comerciante de vinos la presentó como la prima, la socia joven de San Román, el gran tinto de Toro de la familia García. No hemos encontrado que la propia bodega explique el nombre.",
-        "La primera cosecha fue la de 2003. La idea fue de Eduardo García, hijo de Mariano García, que hizo vino en Vega Sicilia durante treinta años. Eduardo quería un Toro más fresco y joven.",
+        "Uno de sus primeros comerciantes la presentó como la prima de San Román, el gran tinto de Toro de la familia García. No hemos encontrado que la propia bodega explique el nombre.",
+        "La primera cosecha fue la de 2003. La idea fue de Eduardo García, hijo de Mariano García, que hizo vino en Vega Sicilia durante treinta años. Eduardo quería un Toro fresco y vivo. Sus viñas tienen entre 20 y 50 años.",
         "“Adoro la fuerza viva de las viñas de Toro”, dijo a Wine Spectator en 2010.",
       ],
       grapes: "Tinta de Toro (Tempranillo) con Garnacha",

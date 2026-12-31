@@ -9,6 +9,7 @@ import {
   isAboutWine,
   isUnreadable,
   isOfficialSite,
+  officialSiteWords,
   keepSupported,
   namesSisterWine,
   pickPassages,
@@ -252,6 +253,14 @@ describe("choosing sources", () => {
     expect(isOfficialSite("https://www.bodegasfaustino.com/", "Faustino")).toBe(true);
     expect(isOfficialSite("https://madero.com/x", "Casa Madero")).toBe(true);
     expect(isOfficialSite("https://faustinorivero.com/", "Faustino")).toBe(false);
+  });
+
+  it("asks for the winery's site in its own language", () => {
+    expect(officialSiteWords("Italia")).toContain("sito ufficiale");
+    expect(officialSiteWords("France")).toContain("site officiel");
+    expect(officialSiteWords("Sudáfrica")).toContain("official website");
+    expect(officialSiteWords("España")).toContain("sitio oficial");
+    expect(officialSiteWords(null)).toContain("sitio oficial");
   });
 
   it("skips namesakes, social sites and tracking codes", async () => {

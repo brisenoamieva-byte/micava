@@ -305,6 +305,23 @@ function rankHits(found: WebHit[], wine: StoryWine): WebHit[] {
   return [...aboutWine, ...others];
 }
 
+/** A winery's own site is written in its language, so that is how to ask for it. */
+const OFFICIAL_SITE: Array<[RegExp, string]> = [
+  [/^(italia|italy)$/, "sito ufficiale azienda agricola chi siamo"],
+  [/^(francia|france)$/, "site officiel domaine histoire"],
+  [/^(portugal|brasil|brazil)$/, "site oficial história da adega"],
+  [/^(alemania|germany|austria)$/, "Weingut offizielle Website Geschichte"],
+  [
+    /^(estados unidos|united states|usa|australia|nueva zelanda|new zealand|sudafrica|south africa|canada|reino unido|united kingdom)$/,
+    "official website our story",
+  ],
+];
+
+export function officialSiteWords(country: string | null | undefined): string {
+  const said = words(country ?? "").join(" ");
+  return OFFICIAL_SITE.find(([rule]) => rule.test(said))?.[1] ?? "sitio oficial historia de la bodega";
+}
+
 /**
  * Pages about this winery and wine. Empty when nothing reliable was found;
  * null when the search itself failed, so nobody is told there are no sources.
@@ -328,7 +345,7 @@ export async function gatherStorySources(options: {
           `${wineWithWinery(wine.name, winery)} new wine launch name label story`,
         ]
       : [`${wineWithWinery(wine.name, winery)} ${place} vineyard story`]),
-    `${winery || wine.name} ${place} sitio oficial historia de la bodega`,
+    `${winery || wine.name} ${place} ${officialSiteWords(wine.country)}`,
   ];
   const found = await Promise.all(queries.map((q) => searchWebHits(apiKey, q)));
   if (found.every((hits) => hits == null)) return null;

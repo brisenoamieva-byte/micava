@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classifyEvidence, levelsFromFacts, type FactQuotes } from "@/lib/cavatale-evidence";
+import { classifyEvidence, joinFacts, levelsFromFacts, type FactQuotes } from "@/lib/cavatale-evidence";
+import { EVIDENCE_RULES } from "@/lib/cavatale-rating";
 
 const wine = { name: "Casa Uno", winery: "Emilio Moro", region: "Ribera del Duero", country: "España" };
 const PAGE = `Emilio Moro is a winery with a modern visitor center and a shop.
@@ -11,7 +12,10 @@ The winery currently produces around 83,000 cases of wine every year.
 Our iconic wine is unique, exclusive and simply the finest of them all.
 Both wines are sourced in California's Sonoma and Monterey counties by the winery.
 This was our first label and we are proud of it.
-It was the first winery in the region to harvest at night.`;
+It was the first winery in the region to harvest at night.
+We found our home in the high part of Hoya Torres, surrounded by vineyards.
+Our story is what we call Talento, the name of our first wine of all.
+The estate is nestled close to Fompedraza, in the province of Valladolid.`;
 
 const levels = (facts: FactQuotes) => levelsFromFacts(facts, wine, PAGE);
 const NEUTRAL = {
@@ -21,7 +25,7 @@ const NEUTRAL = {
   tellability: "none",
   distinctiveness: "typical",
   agingTier: "none",
-  sourced: true,
+  sourced: EVIDENCE_RULES,
 };
 
 describe("levelsFromFacts", () => {
@@ -58,7 +62,8 @@ describe("levelsFromFacts", () => {
 
   it("asks for a real place, not a region or a county", () => {
     const place = (name: string, quote: string) => levels({ places: [{ name, quote }] }).placeFacts;
-    expect(place("Resalso", "El viñedo de Resalso está a 750 metros")).toBe("bottleSpecific");
+    // The page itself talks about its altitude and clay, whether or not a reading noticed.
+    expect(place("Resalso", "El viñedo de Resalso está a 750 metros")).toBe("intimate");
     expect(place("Sonoma", "sourced in California's Sonoma and Monterey counties by the winery")).toBe("regionOnly");
     expect(
       levels({
@@ -66,6 +71,35 @@ describe("levelsFromFacts", () => {
         soil: ["a 750 metros de altitud, con suelos de arcilla"],
       }).placeFacts
     ).toBe("intimate");
+  });
+
+  it("reads the whole sentence, wherever the model cut the quote", () => {
+    const place = (name: string, quote: string) => levels({ places: [{ name, quote }] }).placeFacts;
+    expect(place("Hoya Torres", "in the high part of Hoya Torres, surrounded by vineyards")).toBe("intimate");
+    expect(place("Hoya Torres", "in the high part of Hoya Torres")).toBe("intimate");
+  });
+
+  it("takes a village in a province, but not the province", () => {
+    const quote = "nestled close to Fompedraza, in the province of Valladolid";
+    expect(levels({ places: [{ name: "Fompedraza", quote }] }).placeFacts).toBe("intimate");
+    expect(levels({ places: [{ name: "Valladolid", quote }] }).placeFacts).toBe("regionOnly");
+  });
+
+  it("does not take another wine's name for this one's", () => {
+    expect(levels({ nameOrigin: ["what we call Talento, the name of our first wine"] }).tellability).toBe("none");
+  });
+
+  it("needs the page to mention the soil for the closest level", () => {
+    const plainPage = "The Resalso vineyard belongs to the winery.\nThe tasting room is 40 m from the road.";
+    const found = { places: [{ name: "Resalso", quote: "The Resalso vineyard belongs to the winery" }] };
+    expect(levelsFromFacts(found, wine, plainPage).placeFacts).toBe("bottleSpecific");
+  });
+
+  it("puts several readings together", () => {
+    const one = { oldVines: ["Casa Uno comes from old bush vines"] };
+    const two = { places: [{ name: "Resalso", quote: "El viñedo de Resalso está a 750 metros" }] };
+    expect(levels(joinFacts([one, two]))).toMatchObject({ craft: "fine", placeFacts: "intimate" });
+    expect(levels(one).placeFacts).toBe("regionOnly");
   });
 
   it("counts a century of history by the founding year, not a birth", () => {

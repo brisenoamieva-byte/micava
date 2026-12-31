@@ -501,7 +501,8 @@ describe("parsing raw evidence", () => {
   });
 
   it("remembers that evidence came from sources", () => {
-    expect(parseCavataleRatingEvidenceEnumsOnly({ ...raw, sourced: true })?.sourced).toBe(true);
+    expect(parseCavataleRatingEvidenceEnumsOnly({ ...raw, sourced: 2 })?.sourced).toBe(2);
+    expect(parseCavataleRatingEvidenceEnumsOnly({ ...raw, sourced: true })?.sourced).toBe(1);
     expect(parseCavataleRatingEvidenceEnumsOnly(raw)).not.toHaveProperty("sourced");
   });
 

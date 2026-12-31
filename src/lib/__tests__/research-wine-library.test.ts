@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EVIDENCE_RULES } from "@/lib/cavatale-rating";
 import type { LibraryStore } from "@/lib/wine-library";
 
 const h = vi.hoisted(() => ({
@@ -187,13 +188,13 @@ describe("research-wine with the Library", () => {
       tellability: "mild",
       distinctiveness: "typical",
       agingTier: "none",
-      sourced: true,
+      sourced: EVIDENCE_RULES,
     });
     // 3.8 × .5 + 3 × .22 + 3.5 × .12 + 3.5 × .09 + 3.5 × .07
     expect(out.research.cavataleRating).toBe(3.5);
   });
 
-  it("works out again a shared score made from memory, unless it was reviewed", async () => {
+  it("works out again a shared score made from memory or with older rules, unless it was reviewed", async () => {
     const old = {
       rating: 4.8,
       parts: { taste: 5, story: 5, table: 5, originality: 5, market: 3.8 },
@@ -206,11 +207,12 @@ describe("research-wine with the Library", () => {
     };
     await research();
     const real = h.store as LibraryStore;
-    for (const [locked, rating] of [[false, 3.5], [true, 4.8]] as const) {
+    const first = { craft: "fine", people: "rich", placeFacts: "intimate", tellability: "magnetic", distinctiveness: "distinct", agingTier: "aged", sourced: true };
+    for (const [locked, rating, evidence] of [[false, 3.5, null], [false, 3.5, first], [true, 4.8, null]] as const) {
       h.store = {
         ...real,
         read: async () => ({
-          entries: [{ part: "score", variant: "", data: old, checkedAt: new Date().toISOString(), locked }],
+          entries: [{ part: "score", variant: "", data: { ...old, evidence }, checkedAt: new Date().toISOString(), locked }],
         }),
         saveEntry: async (_key, entry) => ({ ...entry, locked: false }),
       } as LibraryStore;

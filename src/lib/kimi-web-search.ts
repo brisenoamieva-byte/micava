@@ -3,7 +3,8 @@
  * Moonshot retired builtin `$web_search` on /v1/chat/completions.
  * We search with POST /v1/tools/search, then ask the model for JSON once.
  * This account is limited to a few chat requests per minute, so chat calls
- * run one at a time.
+ * run one at a time. It also takes three searches at once and refuses the rest,
+ * so searches wait for a free slot here instead of being refused.
  */
 
 import {
@@ -45,6 +46,54 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Three at once is the account's limit, measured on Dec 30, 2026. */
+const MAX_SEARCHES = 3;
+let searching = 0;
+const waiting: Array<() => void> = [];
+
+async function withSearchSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (searching < MAX_SEARCHES) searching++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
+  try {
+    return await task();
+  } finally {
+    // The slot goes straight to the next in line, if there is one.
+    const next = waiting.shift();
+    if (next) next();
+    else searching--;
+  }
+}
+
+/**
+ * Other visitors share the limit, so a refusal can still happen. Slots free up
+ * in about two seconds: short waits first, longer ones only if it keeps failing.
+ */
+const RETRY_WAITS_MS = [1_500, 3_000, 6_000, 12_000];
+const SEARCH_TIMEOUT_MS = 25_000;
+const CHAT_TIMEOUT_MS = 30_000;
+
+async function postWithRetry(
+  url: string,
+  apiKey: string,
+  body: Record<string, unknown>,
+  timeoutMs: number
+): Promise<{ res: Response; rawText: string }> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const rawText = await res.text();
+    if (res.status !== 429 || attempt >= RETRY_WAITS_MS.length) return { res, rawText };
+    await sleep(RETRY_WAITS_MS[attempt] + Math.random() * 500);
+  }
+}
+
 function publicSearchError(status: number, message: string | undefined): string {
   if (status === 429 || /rate limit/i.test(message ?? "")) {
     return "La búsqueda está saturada. Espera un momento.";
@@ -57,30 +106,20 @@ async function kimiRequest(
   body: Record<string, unknown>
 ): Promise<KimiChatResponse> {
   return enqueueChat(async () => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetch(`${KIMI_BASE}/chat/completions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-      const rawText = await res.text();
-      let payload: KimiChatResponse;
-      try {
-        payload = JSON.parse(rawText) as KimiChatResponse;
-      } catch {
-        throw new Error("La respuesta no se pudo leer.");
-      }
-      if (res.ok) return payload;
-      if (res.status === 429 && attempt < 2) {
-        await sleep(21_000);
-        continue;
-      }
-      throw new Error(publicSearchError(res.status, payload.error?.message));
+    const { res, rawText } = await postWithRetry(
+      `${KIMI_BASE}/chat/completions`,
+      apiKey,
+      body,
+      CHAT_TIMEOUT_MS
+    );
+    let payload: KimiChatResponse;
+    try {
+      payload = JSON.parse(rawText) as KimiChatResponse;
+    } catch {
+      throw new Error("La respuesta no se pudo leer.");
     }
-    throw new Error("La búsqueda está saturada. Espera un momento.");
+    if (res.ok) return payload;
+    throw new Error(publicSearchError(res.status, payload.error?.message));
   });
 }
 
@@ -92,53 +131,41 @@ function messageText(message: KimiMessage | undefined): string | null {
 }
 
 async function runWebSearch(apiKey: string, query: string): Promise<string> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`${KIMI_BASE}/tools/search`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        text_query: query,
-        limit: 5,
-        timeout_seconds: 20,
-      }),
+  const { res, rawText } = await withSearchSlot(() =>
+    postWithRetry(
+      `${KIMI_BASE}/tools/search`,
+      apiKey,
+      { text_query: query, limit: 5, timeout_seconds: 20 },
+      SEARCH_TIMEOUT_MS
+    )
+  );
+  if (!res.ok) {
+    return JSON.stringify({
+      error: `search_failed_${res.status}`,
+      search_results: [],
     });
-    const rawText = await res.text();
-    if (res.status === 429 && attempt < 2) {
-      await sleep(21_000);
-      continue;
-    }
-    if (!res.ok) {
-      return JSON.stringify({
-        error: `search_failed_${res.status}`,
-        search_results: [],
-      });
-    }
-    try {
-      const payload = JSON.parse(rawText) as {
-        search_results?: Array<{
-          title?: string;
-          url?: string;
-          site_name?: string;
-          snippet?: string;
-          date?: string;
-        }>;
-      };
-      const results = (payload.search_results ?? []).slice(0, 5).map((hit) => ({
-        title: hit.title ?? "",
-        url: hit.url ?? "",
-        site: hit.site_name ?? "",
-        snippet: hit.snippet ?? "",
-        date: hit.date ?? "",
-      }));
-      return JSON.stringify({ search_results: results });
-    } catch {
-      return JSON.stringify({ error: "search_unreadable", search_results: [] });
-    }
   }
-  return JSON.stringify({ error: "search_failed_429", search_results: [] });
+  try {
+    const payload = JSON.parse(rawText) as {
+      search_results?: Array<{
+        title?: string;
+        url?: string;
+        site_name?: string;
+        snippet?: string;
+        date?: string;
+      }>;
+    };
+    const results = (payload.search_results ?? []).slice(0, 5).map((hit) => ({
+      title: hit.title ?? "",
+      url: hit.url ?? "",
+      site: hit.site_name ?? "",
+      snippet: hit.snippet ?? "",
+      date: hit.date ?? "",
+    }));
+    return JSON.stringify({ search_results: results });
+  } catch {
+    return JSON.stringify({ error: "search_unreadable", search_results: [] });
+  }
 }
 
 export type WebHit = { title: string; url: string; snippet: string };
@@ -231,7 +258,12 @@ Usa solo estos resultados. Responde AHORA con el JSON final pedido. Si no alcanz
       error: "La búsqueda se cerró sin un resultado.",
     };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Error en la búsqueda.";
+    const msg =
+      e instanceof Error && e.name === "TimeoutError"
+        ? "La búsqueda tardó demasiado."
+        : e instanceof Error
+          ? e.message
+          : "Error en la búsqueda.";
     return { content: null, usage, error: msg };
   }
 }

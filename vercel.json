@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/drink-alerts",
+      "schedule": "0 15 * * *"
+    }
+  ]
+}

@@ -915,7 +915,9 @@ export const es = {
   },
   notify: {
     label: "Avisos de pico",
-    lead: "Te avisamos al abrir la app cuando una botella entra en pico, y un resumen semanal si hay botellas en su punto.",
+    lead: "Te avisamos al abrir la app cuando una botella entra en pico, y un resumen si hay botellas en su punto.",
+    leadPush: "Te avisamos cuando una botella entra en pico, aunque la app esté cerrada, y cuando hay botellas en su punto.",
+    testBody: "Así se verá el aviso cuando una botella esté lista.",
     readyNow: "Ahora: {count} en ventana de consumo.",
     peakNow: "En pico ahora: {count}.",
     enable: "Activar avisos",

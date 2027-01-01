@@ -66,6 +66,18 @@ Están en [`.env.example`](.env.example). En Vercel conviene definirlas; si falt
 
 El checklist de teléfono está en [`docs/qa-checklist.md`](docs/qa-checklist.md). Las metas y el SQL del embudo están en [`docs/sprint-1-metrics.md`](docs/sprint-1-metrics.md) y [`docs/analytics.md`](docs/analytics.md).
 
+## Avisos push
+
+Sin correo semanal: el aviso llega al teléfono cuando una botella entra en pico o está en su punto.
+
+1. En Supabase → **SQL Editor**, pega `supabase/migrations/028_push_alerts.sql`.
+2. Genera las claves: `npx web-push generate-vapid-keys`.
+3. En `.env.local` y en Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:...`), `CRON_SECRET`, `PUSH_TEST_SECRET` y `SUPABASE_SERVICE_ROLE_KEY`.
+4. El cron de Vercel llama cada día a `/api/cron/drink-alerts`. En local: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/drink-alerts`.
+5. Prueba un aviso: `POST /api/push/test` con el header `x-push-secret` y `{ "userId": "..." }` de una cuenta que ya activó los avisos en Resumen.
+
+Sin la clave pública, Resumen sigue con los avisos locales de siempre.
+
 ## Analítica
 
 Eventos del embudo y consultas SQL: [`docs/analytics.md`](docs/analytics.md).

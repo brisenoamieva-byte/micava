@@ -2,7 +2,7 @@
 
 Prueba manual en **iPhone Safari** y **Android Chrome**, contra `npm run build && npm run start` o contra el deploy que se esté validando.
 
-El código de barras no forma parte de este cierre. El EAN no da añada ni identidad suficiente, así que el escaneo sigue siendo la foto de la etiqueta.
+Código de barras: descartado; no suma añada/uva y la cobertura LatAm de EAN es baja. El escaneo sigue siendo la foto de la etiqueta.
 
 ## Registro
 
@@ -26,6 +26,12 @@ El código de barras no forma parte de este cierre. El EAN no da añada ni ident
 - [ ] El texto que acompaña la imagen incluye un enlace a `cavatale.com` con `utm_source=whatsapp`, `utm_medium=share` y `utm_campaign=mesa` o `wine`.
 - [ ] Compartir la cava pública agrega `ref=<handle>` y `utm_campaign=cellar`.
 - [ ] El enlace de invitación lleva `utm_source=invite` y `utm_medium=whatsapp`.
+
+## Avisos
+
+- [ ] En Resumen, “Activar avisos” pide permiso y, con la clave VAPID, el teléfono queda suscrito.
+- [ ] “Desactivar” quita la suscripción.
+- [ ] Sin clave VAPID, el aviso sigue saliendo al abrir la app.
 
 ## Cava pública
 

@@ -54,7 +54,10 @@ Embudo: **visita → registro → primera historia → compartir → invitar**, 
 | `try_story_succeeded` | `/try` | — |
 | `try_cta_signup_clicked` | `/try` | `source`: `save` \| `header` |
 | `share_card_created` | `WineDetail`, `EncuentroModal` | `source`: `cellar` \| `encounter`; `outcome`: `shared` \| `cancelled` \| `downloaded` \| `failed` |
-| `barcode_scanned`, `barcode_found`, `barcode_not_found` | Reservados. El escaneo por código de barras no se publicó. | — |
+| `push_enabled` | `DrinkWindowNotifyOptIn` al aceptar avisos push | — |
+| `push_disabled` | `DrinkWindowNotifyOptIn` al desactivar avisos push | — |
+
+El escaneo por código de barras quedó descartado. La app ya no envía `barcode_scanned`, `barcode_found` ni `barcode_not_found`. Esos nombres siguen permitidos en la tabla por si quedó alguna fila antigua.
 
 ## Consultas
 

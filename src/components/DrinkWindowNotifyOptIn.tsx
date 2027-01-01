@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { wineIdentityKey } from "@/lib/analytics";
 import { drinkStatus, isInDrinkWindow } from "@/lib/drink-window";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { track } from "@/lib/telemetry";
 import type { Wine } from "@/lib/types";
 import { useHydrated, useLocalStorage } from "@/lib/use-browser-state";
 
@@ -18,6 +19,18 @@ const FOCUS_URL = "/cava?mode=stats&focus=open-tonight";
 type Props = {
   wines: Wine[];
 };
+
+function vapidPublicKey(): string {
+  return process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
+}
+
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
 
 async function showLocalNotification(title: string, body: string) {
   const reg = await navigator.serviceWorker?.ready;
@@ -56,13 +69,62 @@ function writePeakIds(ids: Set<string>) {
   }
 }
 
+async function currentPushEndpoint(): Promise<string | null> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  return sub?.endpoint ?? null;
+}
+
+async function subscribePush(locale: string): Promise<boolean> {
+  const key = vapidPublicKey();
+  if (!key || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return false;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(key),
+  });
+  const json = sub.toJSON();
+  const res = await fetch("/api/push/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      endpoint: json.endpoint,
+      keys: json.keys,
+      locale,
+    }),
+  });
+  if (!res.ok) {
+    await sub.unsubscribe().catch(() => undefined);
+    return false;
+  }
+  return true;
+}
+
+async function unsubscribePush(): Promise<void> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return;
+  const endpoint = sub.endpoint;
+  await sub.unsubscribe().catch(() => undefined);
+  await fetch("/api/push/subscribe", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  }).catch(() => undefined);
+}
+
 /**
- * Opt-in local notifications:
- * - Immediate-ish ping when a bottle newly enters peak
- * - Weekly digest while bottles sit in the drink window
+ * Opt-in alerts:
+ * - With a VAPID key, the server can ping when the app is closed.
+ * - Without it, the previous local pings still run when the app opens.
  */
 export function DrinkWindowNotifyOptIn({ wines }: Props) {
   const t = useT();
+  const { locale } = useLocale();
   const hydrated = useHydrated();
   const [askedPerm, setPerm] = useState<NotificationPermission | null>(null);
   const perm: NotificationPermission | "unsupported" =
@@ -75,6 +137,19 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
   const [enabledStored, setEnabledStored] = useLocalStorage(PREF_KEY);
   const enabled = enabledStored === "1";
   const [busy, setBusy] = useState(false);
+  const [pushOn, setPushOn] = useState(false);
+  const pushReady = hydrated && Boolean(vapidPublicKey());
+
+  useEffect(() => {
+    if (!hydrated || !enabled) return;
+    let cancel = false;
+    void currentPushEndpoint().then((endpoint) => {
+      if (!cancel) setPushOn(Boolean(endpoint));
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [hydrated, enabled]);
 
   const readyCount = useMemo(
     () => wines.filter((w) => isInDrinkWindow(w)).length,
@@ -86,25 +161,20 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
   );
   const peakCount = peakWines.length;
 
-  // Peak-entry alerts: fire when new peak identities appear.
+  // Local peak pings stay as the fallback when push is not subscribed.
   useEffect(() => {
-    if (!enabled || perm !== "granted") return;
+    if (!enabled || perm !== "granted" || pushOn) return;
     if (typeof window === "undefined") return;
 
-    const currentIds = new Set(
-      peakWines.map((w) => wineIdentityKey(w))
-    );
+    const currentIds = new Set(peakWines.map((w) => wineIdentityKey(w)));
     const previous = readPeakIds();
 
-    // First run after enable: seed without spamming every current peak.
     if (previous.size === 0 && currentIds.size > 0) {
       writePeakIds(currentIds);
       return;
     }
 
-    const newcomers = peakWines.filter(
-      (w) => !previous.has(wineIdentityKey(w))
-    );
+    const newcomers = peakWines.filter((w) => !previous.has(wineIdentityKey(w)));
     writePeakIds(currentIds);
     if (newcomers.length === 0) return;
 
@@ -137,11 +207,10 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
         /* best-effort */
       }
     })();
-  }, [enabled, perm, peakWines, t]);
+  }, [enabled, perm, peakWines, pushOn, t]);
 
-  // Weekly digest while anything is in window.
   useEffect(() => {
-    if (!enabled || perm !== "granted" || readyCount <= 0) return;
+    if (!enabled || perm !== "granted" || pushOn || readyCount <= 0) return;
     if (typeof window === "undefined") return;
 
     let last = 0;
@@ -169,7 +238,7 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
         /* best-effort */
       }
     })();
-  }, [enabled, perm, readyCount, peakCount, t]);
+  }, [enabled, perm, readyCount, peakCount, pushOn, t]);
 
   if (perm === "unsupported") return null;
 
@@ -178,26 +247,38 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
     try {
       const result = await Notification.requestPermission();
       setPerm(result);
-      if (result === "granted") {
-        setEnabledStored("1");
-        // Seed peaks so enabling doesn't dump every current peak as "new".
-        writePeakIds(
-          new Set(
-            wines
-              .filter((w) => drinkStatus(w) === "peak")
-              .map((w) => wineIdentityKey(w))
-          )
-        );
-        localStorage.removeItem(LAST_DIGEST_KEY);
-        localStorage.removeItem(LAST_PEAK_KEY);
+      if (result !== "granted") return;
+      setEnabledStored("1");
+      writePeakIds(
+        new Set(
+          wines
+            .filter((w) => drinkStatus(w) === "peak")
+            .map((w) => wineIdentityKey(w))
+        )
+      );
+      localStorage.removeItem(LAST_DIGEST_KEY);
+      localStorage.removeItem(LAST_PEAK_KEY);
+      if (vapidPublicKey()) {
+        const ok = await subscribePush(locale).catch(() => false);
+        setPushOn(ok);
+        if (ok) track("push_enabled");
       }
     } finally {
       setBusy(false);
     }
   }
 
-  function disable() {
-    setEnabledStored(null);
+  async function disable() {
+    setBusy(true);
+    try {
+      const hadPush = pushOn || Boolean(await currentPushEndpoint());
+      await unsubscribePush();
+      setPushOn(false);
+      setEnabledStored(null);
+      if (hadPush) track("push_disabled");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -205,7 +286,9 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
       <p className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
         {t("notify.label")}
       </p>
-      <p className="mt-1 text-sm text-ink">{t("notify.lead")}</p>
+      <p className="mt-1 text-sm text-ink">
+        {t(pushReady ? "notify.leadPush" : "notify.lead")}
+      </p>
       {peakCount > 0 ? (
         <p className="mt-1 text-xs text-ink-soft">
           {t("notify.peakNow", { count: peakCount })}
@@ -220,7 +303,8 @@ export function DrinkWindowNotifyOptIn({ wines }: Props) {
           <button
             type="button"
             className="btn btn-ghost min-h-[40px] border border-[var(--line)] px-3 text-sm"
-            onClick={disable}
+            disabled={busy}
+            onClick={() => void disable()}
           >
             {t("notify.disable")}
           </button>

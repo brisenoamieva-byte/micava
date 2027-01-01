@@ -927,7 +927,9 @@ export const en = {
   },
   notify: {
     label: "Peak alerts",
-    lead: "Get a local ping when a bottle hits peak, plus a weekly digest while bottles are in window.",
+    lead: "Get a ping when you open the app and a bottle hits peak, plus a summary while bottles are in window.",
+    leadPush: "Get a ping when a bottle hits peak, even if the app is closed, and when bottles are in window.",
+    testBody: "This is how the alert looks when a bottle is ready.",
     readyNow: "Now: {count} in drinking window.",
     peakNow: "At peak now: {count}.",
     enable: "Enable alerts",

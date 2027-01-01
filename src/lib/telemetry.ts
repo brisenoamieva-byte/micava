@@ -13,9 +13,6 @@ export const TELEMETRY_EVENTS = [
   "scan_started",
   "scan_succeeded",
   "scan_failed",
-  "barcode_scanned",
-  "barcode_found",
-  "barcode_not_found",
   "story_generated",
   "wine_added",
   "share_clicked",
@@ -24,6 +21,8 @@ export const TELEMETRY_EVENTS = [
   "public_cellar_viewed",
   "install_prompt_shown",
   "pwa_installed",
+  "push_enabled",
+  "push_disabled",
 ] as const;
 
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number];

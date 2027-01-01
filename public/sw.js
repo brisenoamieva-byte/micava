@@ -6,7 +6,7 @@
  * - /_next/static files, which are public and never change under the same name.
  * No other page is stored: URLs can carry sign-in codes and pages can be personal.
  */
-const VERSION = "v7";
+const VERSION = "v8";
 const SHELL = `cavatale-shell-${VERSION}`;
 const STATIC = `cavatale-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -112,6 +112,62 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(handleStatic(req));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const title = payload.title || "Cavatale";
+  const url =
+    typeof payload.url === "string" && payload.url.startsWith("/")
+      ? payload.url
+      : "/cava?mode=stats&focus=open-tonight";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "cavatale-drink-window",
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      const previous = event.oldSubscription;
+      const key = previous && previous.options && previous.options.applicationServerKey;
+      if (!key) return;
+      const next = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: key,
+      });
+      const json = next.toJSON();
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint: json.endpoint,
+          keys: json.keys,
+          locale: "en",
+        }),
+      });
+      if (previous && previous.endpoint && previous.endpoint !== json.endpoint) {
+        await fetch("/api/push/subscribe", {
+          method: "DELETE",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: previous.endpoint }),
+        });
+      }
+    })()
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
